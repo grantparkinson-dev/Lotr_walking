@@ -158,6 +158,36 @@
                     </div>
                 </div>
 
+                <!-- Trophy Case -->
+                <div class="trophy-case-section" id="trophyCaseSection">
+                    <div class="trophy-case-header" id="trophyCaseToggle">
+                        <h3>Trophy Case</h3>
+                        <span class="trophy-case-toggle-icon">&#9660;</span>
+                    </div>
+                    <div class="trophy-case-body" id="trophyCaseBody">
+                        <div class="badge-grid" id="badgeGrid">
+                            <!-- Badges rendered by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step Goal Calculator -->
+                <div class="goal-calc-section" id="goalCalcSection">
+                    <div class="goal-calc-header" id="goalCalcToggle">
+                        <h3>Step Goal Calculator</h3>
+                        <span class="goal-calc-toggle-icon">&#9660;</span>
+                    </div>
+                    <div class="goal-calc-body" id="goalCalcBody">
+                        <div class="goal-calc-form">
+                            <label class="goal-calc-label" for="goalTarget">Target Waypoint</label>
+                            <select id="goalTarget" class="goal-calc-select"></select>
+                            <label class="goal-calc-label" for="goalDate">Target Date</label>
+                            <input type="date" id="goalDate" class="goal-calc-date">
+                        </div>
+                        <div class="goal-calc-result" id="goalCalcResult"></div>
+                    </div>
+                </div>
+
                 <div class="journey-info">
                     <h3>The Journey</h3>
                     <p class="journey-distance">
@@ -188,6 +218,18 @@
             <p>"Not all those who wander are lost."</p>
             <span class="footer-attribution">J.R.R. Tolkien</span>
         </footer>
+    </div>
+
+    <!-- Share Card Modal -->
+    <div class="share-card-modal" id="shareCardModal">
+        <div class="share-card-content">
+            <button class="share-card-close" id="shareCardClose">&times;</button>
+            <canvas id="shareCardCanvas" width="600" height="400"></canvas>
+            <div class="share-card-actions">
+                <button class="share-card-btn" id="shareCardDownload">Download Image</button>
+                <button class="share-card-btn share-card-btn-primary" id="shareCardShare">Share</button>
+            </div>
+        </div>
     </div>
 
     <div class="loading-overlay" id="loadingOverlay">

@@ -79,6 +79,9 @@ const App = {
         this.setupBottomSheet();
         this.setupDayNightTheme();
         this.setupElevationToggle();
+        this.setupTrophyCaseToggle();
+        this.setupGoalCalculator();
+        this.setupShareCardModal();
 
         this.updateLoadingProgress(30, 'Loading the map of Middle-earth...');
 
@@ -509,6 +512,8 @@ const App = {
         this.updateCurrentLocation();
         this.renderTimeline();
         this.renderElevationProfile();
+        this.renderTrophyCase();
+        this.updateGoalResult();
     },
 
     /**
@@ -883,12 +888,19 @@ const App = {
                 "${location.description}"
             </p>
             <button class="share-btn" id="shareBtn" title="Share Progress">Share Progress</button>
+            <button class="share-btn" id="shareCardBtn" title="Create Share Card" style="margin-top: 0.5rem;">Create Share Card</button>
         `;
 
         // Set up share button (5.6)
         const shareBtn = document.getElementById('shareBtn');
         if (shareBtn) {
             shareBtn.addEventListener('click', () => this.shareProgress());
+        }
+
+        // Set up share card button
+        const shareCardBtn = document.getElementById('shareCardBtn');
+        if (shareCardBtn) {
+            shareCardBtn.addEventListener('click', () => this.openShareCard());
         }
     },
 
@@ -1047,6 +1059,357 @@ const App = {
      */
     formatNumber(num) {
         return num.toLocaleString();
+    },
+
+    /**
+     * Set up trophy case collapsible toggle
+     */
+    setupTrophyCaseToggle() {
+        const toggle = document.getElementById('trophyCaseToggle');
+        const section = document.getElementById('trophyCaseSection');
+        if (!toggle || !section) return;
+
+        toggle.addEventListener('click', () => {
+            section.classList.toggle('collapsed');
+        });
+    },
+
+    /**
+     * Render the trophy case badges
+     */
+    renderTrophyCase() {
+        const grid = document.getElementById('badgeGrid');
+        if (!grid || !JourneyRoute.badges) return;
+
+        // Find furthest walker
+        const walkerMiles = (this.allWalkers || []).map(w => w.miles || JourneyRoute.stepsToMiles(w.steps));
+        const furthestMiles = Math.max(...walkerMiles, 0);
+
+        grid.innerHTML = '';
+        JourneyRoute.badges.forEach(badge => {
+            const unlocked = furthestMiles >= badge.milesRequired;
+            const item = document.createElement('div');
+            item.className = `badge-item ${unlocked ? 'unlocked' : 'locked'}`;
+            item.innerHTML = `
+                <div class="badge-icon">${badge.icon}</div>
+                <span class="badge-name">${this.escapeHtml(badge.name)}</span>
+            `;
+            item.addEventListener('click', () => {
+                const status = unlocked ? 'Unlocked!' : `${badge.milesRequired} miles needed`;
+                this.showToast(`${badge.name}: ${badge.description} (${status})`);
+            });
+            grid.appendChild(item);
+        });
+    },
+
+    /**
+     * Set up goal calculator with collapsible toggle and form listeners
+     */
+    setupGoalCalculator() {
+        // Toggle
+        const toggle = document.getElementById('goalCalcToggle');
+        const section = document.getElementById('goalCalcSection');
+        if (toggle && section) {
+            section.classList.add('collapsed');
+            toggle.addEventListener('click', () => {
+                section.classList.toggle('collapsed');
+            });
+        }
+
+        // Populate waypoints select
+        const select = document.getElementById('goalTarget');
+        if (select) {
+            JourneyRoute.waypoints.forEach(wp => {
+                if (wp.miles > 0) {
+                    const option = document.createElement('option');
+                    option.value = wp.miles;
+                    option.textContent = `${wp.name} (${wp.miles} mi)`;
+                    select.appendChild(option);
+                }
+            });
+        }
+
+        // Set default date to 3 months from now
+        const dateInput = document.getElementById('goalDate');
+        if (dateInput) {
+            const defaultDate = new Date();
+            defaultDate.setMonth(defaultDate.getMonth() + 3);
+            dateInput.value = defaultDate.toISOString().split('T')[0];
+        }
+
+        // Listen for changes
+        if (select) select.addEventListener('change', () => this.updateGoalResult());
+        if (dateInput) dateInput.addEventListener('change', () => this.updateGoalResult());
+    },
+
+    /**
+     * Update goal calculator result
+     */
+    updateGoalResult() {
+        const resultEl = document.getElementById('goalCalcResult');
+        const select = document.getElementById('goalTarget');
+        const dateInput = document.getElementById('goalDate');
+        if (!resultEl || !select || !dateInput) return;
+
+        // Find furthest walker
+        const walkerMiles = (this.allWalkers || []).map(w => w.miles || JourneyRoute.stepsToMiles(w.steps));
+        const currentMiles = Math.max(...walkerMiles, 0);
+        const targetMiles = parseFloat(select.value);
+        const targetDate = new Date(dateInput.value);
+        const now = new Date();
+
+        // Select next unvisited waypoint by default
+        if (!select.dataset.initialized && this.allWalkers && this.allWalkers.length > 0) {
+            const nextWp = JourneyRoute.waypoints.find(wp => wp.miles > currentMiles);
+            if (nextWp) {
+                select.value = nextWp.miles;
+            }
+            select.dataset.initialized = 'true';
+        }
+
+        if (!targetMiles || !dateInput.value) {
+            resultEl.innerHTML = '<span class="goal-warning">Select a target and date</span>';
+            return;
+        }
+
+        if (currentMiles >= targetMiles) {
+            const wpName = JourneyRoute.waypoints.find(w => w.miles === targetMiles)?.name || 'that waypoint';
+            resultEl.innerHTML = `Already reached ${this.escapeHtml(wpName)}! Choose a further destination.`;
+            return;
+        }
+
+        if (targetDate <= now) {
+            resultEl.innerHTML = '<span class="goal-warning">Choose a future date</span>';
+            return;
+        }
+
+        const daysRemaining = Math.max(1, Math.ceil((targetDate - now) / (1000 * 60 * 60 * 24)));
+        const milesNeeded = targetMiles - currentMiles;
+        const stepsNeeded = milesNeeded * JourneyRoute.stepsPerMile;
+        const stepsPerDay = Math.ceil(stepsNeeded / daysRemaining);
+
+        let warning = '';
+        if (stepsPerDay > 30000) {
+            warning = '<div class="goal-warning">Even Legolas would struggle with that pace!</div>';
+        } else if (stepsPerDay > 20000) {
+            warning = '<div class="goal-warning">A worthy challenge for any Ranger!</div>';
+        } else if (stepsPerDay > 10000) {
+            warning = '<div class="goal-warning">A steady hobbit\'s pace.</div>';
+        } else {
+            warning = '<div class="goal-warning">An easy stroll through the Shire.</div>';
+        }
+
+        resultEl.innerHTML = `
+            <span class="goal-number">${stepsPerDay.toLocaleString()}</span> steps/day
+            <div style="font-size: 0.8rem; color: var(--color-ink-light); margin-top: 0.25rem;">
+                ${milesNeeded.toFixed(1)} miles in ${daysRemaining} days
+            </div>
+            ${warning}
+        `;
+    },
+
+    /**
+     * Set up share card modal
+     */
+    setupShareCardModal() {
+        const modal = document.getElementById('shareCardModal');
+        const closeBtn = document.getElementById('shareCardClose');
+        const downloadBtn = document.getElementById('shareCardDownload');
+        const shareBtn = document.getElementById('shareCardShare');
+        if (!modal) return;
+
+        if (closeBtn) closeBtn.addEventListener('click', () => modal.classList.remove('visible'));
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.classList.remove('visible');
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') modal.classList.remove('visible');
+        });
+
+        if (downloadBtn) downloadBtn.addEventListener('click', () => this.downloadShareCard());
+        if (shareBtn) shareBtn.addEventListener('click', () => this.shareShareCard());
+    },
+
+    /**
+     * Open and render the share card
+     */
+    openShareCard() {
+        const modal = document.getElementById('shareCardModal');
+        const canvas = document.getElementById('shareCardCanvas');
+        if (!modal || !canvas) return;
+
+        // Find furthest walker for card data
+        const walker = (this.allWalkers || []).reduce((max, w) => {
+            return (w.miles || 0) > (max.miles || 0) ? w : max;
+        }, this.allWalkers[0] || {});
+
+        // Wait for fonts then render
+        document.fonts.ready.then(() => {
+            this.renderShareCard(canvas, walker);
+            modal.classList.add('visible');
+        });
+    },
+
+    /**
+     * Render the share card on canvas
+     */
+    renderShareCard(canvas, walker) {
+        const ctx = canvas.getContext('2d');
+        const W = 600, H = 400;
+
+        // Parchment gradient background
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#f4e4bc');
+        bg.addColorStop(0.5, '#e8d5a5');
+        bg.addColorStop(1, '#d4c4a0');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Gold border
+        ctx.strokeStyle = '#b8860b';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(8, 8, W - 16, H - 16);
+        ctx.strokeStyle = '#ffd700';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(14, 14, W - 28, H - 28);
+
+        // Corner decorations
+        const corners = [[20, 20], [W - 20, 20], [20, H - 20], [W - 20, H - 20]];
+        corners.forEach(([cx, cy]) => {
+            ctx.fillStyle = '#b8860b';
+            ctx.font = '16px serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('\u25C6', cx, cy);
+        });
+
+        // Title
+        ctx.fillStyle = '#2c1810';
+        ctx.font = 'bold 28px Cinzel, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('Walk to Mordor', W / 2, 36);
+
+        // Decorative line
+        ctx.strokeStyle = '#b8860b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(150, 72);
+        ctx.lineTo(450, 72);
+        ctx.stroke();
+
+        // Walker info
+        const miles = walker.miles || JourneyRoute.stepsToMiles(walker.steps || 0);
+        const percent = ((miles / JourneyRoute.totalMiles) * 100).toFixed(1);
+        const currentLocation = JourneyRoute.getCurrentWaypoint(miles);
+
+        ctx.fillStyle = '#4a3728';
+        ctx.font = '18px Crimson Text, serif';
+        ctx.fillText(walker.name || 'Walker', W / 2, 84);
+
+        // Stats
+        ctx.font = 'bold 36px Cinzel, serif';
+        ctx.fillStyle = '#b8860b';
+        ctx.fillText(`${miles.toFixed(1)} miles`, W / 2, 115);
+
+        ctx.font = '16px Crimson Text, serif';
+        ctx.fillStyle = '#4a3728';
+        ctx.fillText(`${(walker.steps || 0).toLocaleString()} steps | ${percent}% complete`, W / 2, 160);
+
+        // Current location
+        ctx.font = 'italic 15px Crimson Text, serif';
+        ctx.fillStyle = '#6b5a4c';
+        ctx.fillText(`Currently near ${currentLocation.name}`, W / 2, 185);
+
+        // Progress bar
+        const barX = 60, barY = 210, barW = W - 120, barH = 20;
+        ctx.fillStyle = 'rgba(44, 24, 16, 0.15)';
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, 10);
+        ctx.fill();
+
+        const fillW = barW * (miles / JourneyRoute.totalMiles);
+        const barGrad = ctx.createLinearGradient(barX, 0, barX + fillW, 0);
+        barGrad.addColorStop(0, '#b8860b');
+        barGrad.addColorStop(1, '#ffd700');
+        ctx.fillStyle = barGrad;
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, Math.max(fillW, 10), barH, 10);
+        ctx.fill();
+
+        // Waypoint markers on progress bar
+        ctx.fillStyle = 'rgba(44, 24, 16, 0.3)';
+        JourneyRoute.waypoints.forEach(wp => {
+            if (wp.miles > 0 && wp.miles < JourneyRoute.totalMiles) {
+                const markerX = barX + (wp.miles / JourneyRoute.totalMiles) * barW;
+                ctx.fillRect(markerX - 0.5, barY, 1, barH);
+            }
+        });
+
+        // Start/End labels
+        ctx.font = '10px Cinzel, serif';
+        ctx.fillStyle = '#6b5a4c';
+        ctx.textAlign = 'left';
+        ctx.fillText('Hobbiton', barX, barY + barH + 14);
+        ctx.textAlign = 'right';
+        ctx.fillText('Mt. Doom', barX + barW, barY + barH + 14);
+
+        // Tolkien quote
+        ctx.textAlign = 'center';
+        ctx.font = 'italic 14px Crimson Text, serif';
+        ctx.fillStyle = '#6b5a4c';
+        const quote = '"Not all those who wander are lost."';
+        ctx.fillText(quote, W / 2, 290);
+        ctx.font = '12px Crimson Text, serif';
+        ctx.fillText('\u2014 J.R.R. Tolkien', W / 2, 310);
+
+        // Date stamp
+        ctx.font = '11px Crimson Text, serif';
+        ctx.fillStyle = '#8b7355';
+        ctx.fillText(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }), W / 2, 365);
+    },
+
+    /**
+     * Download the share card as PNG
+     */
+    downloadShareCard() {
+        const canvas = document.getElementById('shareCardCanvas');
+        if (!canvas) return;
+
+        canvas.toBlob((blob) => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'walk-to-mordor-progress.png';
+            a.click();
+            URL.revokeObjectURL(url);
+        }, 'image/png');
+    },
+
+    /**
+     * Share the card via Web Share API or fall back to download
+     */
+    async shareShareCard() {
+        const canvas = document.getElementById('shareCardCanvas');
+        if (!canvas) return;
+
+        if (navigator.share && navigator.canShare) {
+            try {
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                const file = new File([blob], 'walk-to-mordor-progress.png', { type: 'image/png' });
+                if (navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        title: 'Walk to Mordor Progress',
+                        text: 'Check out my Walk to Mordor progress!',
+                        files: [file]
+                    });
+                    return;
+                }
+            } catch (e) {
+                // Fall through to download
+            }
+        }
+        this.downloadShareCard();
     },
 
     /**

@@ -172,6 +172,8 @@ const Map3D = {
         await this.createMapPlane();
         this.createJourneyPath();
         await this.createPOIs();
+        this.createWaterPlane();
+        this.createCloudShadows();
         this.setupWeatherSystems();
 
         // Position camera near walker if data provided
@@ -1613,6 +1615,115 @@ const Map3D = {
     },
 
     /**
+     * Create animated water plane for the Sea (western edge)
+     */
+    createWaterPlane() {
+        const waterWidth = 500;
+        const waterHeight = this.mapHeight;
+        const geometry = new THREE.PlaneGeometry(waterWidth, waterHeight, 32, 32);
+
+        // Generate blue gradient water texture
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 256, 256);
+        grad.addColorStop(0, '#1a3a5c');
+        grad.addColorStop(0.3, '#2a5a8c');
+        grad.addColorStop(0.6, '#1a4a7c');
+        grad.addColorStop(1, '#0a2a4c');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Wave lines
+        ctx.strokeStyle = 'rgba(100, 180, 255, 0.15)';
+        ctx.lineWidth = 2;
+        for (let y = 0; y < 256; y += 16) {
+            ctx.beginPath();
+            for (let x = 0; x < 256; x += 4) {
+                const wave = Math.sin(x * 0.05 + y * 0.1) * 3;
+                if (x === 0) ctx.moveTo(x, y + wave);
+                else ctx.lineTo(x, y + wave);
+            }
+            ctx.stroke();
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(3, 3);
+
+        const material = new THREE.MeshStandardMaterial({
+            map: texture,
+            transparent: true,
+            opacity: 0.75,
+            roughness: 0.2,
+            metalness: 0.3,
+            side: THREE.FrontSide
+        });
+
+        this.waterPlane = new THREE.Mesh(geometry, material);
+        this.waterPlane.rotation.x = -Math.PI / 2;
+        this.waterPlane.position.set(-this.mapWidth / 2 - waterWidth / 2 + 50, -2, 0);
+        this.scene.add(this.waterPlane);
+
+        // Store geometry reference for wave animation
+        this.waterGeometry = geometry;
+        this.waterOriginalPositions = new Float32Array(geometry.attributes.position.array);
+    },
+
+    /**
+     * Create drifting cloud shadow layer over terrain
+     */
+    createCloudShadows() {
+        const cloudWidth = this.mapWidth * 1.5;
+        const cloudHeight = this.mapHeight * 1.5;
+        const geometry = new THREE.PlaneGeometry(cloudWidth, cloudHeight);
+
+        // Generate cloud shadow texture with overlapping blobs
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0)';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Overlapping radial gradient blobs for cloud shadows
+        for (let i = 0; i < 40; i++) {
+            const cx = Math.random() * 512;
+            const cy = Math.random() * 512;
+            const r = 40 + Math.random() * 80;
+            const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+            gradient.addColorStop(0, 'rgba(0, 0, 0, 0.12)');
+            gradient.addColorStop(0.5, 'rgba(0, 0, 0, 0.06)');
+            gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+
+        const material = new THREE.MeshBasicMaterial({
+            map: texture,
+            transparent: true,
+            opacity: 0.4,
+            blending: THREE.MultiplyBlending,
+            depthWrite: false,
+            side: THREE.FrontSide
+        });
+
+        this.cloudShadowPlane = new THREE.Mesh(geometry, material);
+        this.cloudShadowPlane.rotation.x = -Math.PI / 2;
+        this.cloudShadowPlane.position.set(0, this.maxTerrainHeight + 5, 0);
+        this.cloudShadowTexture = texture;
+        this.cloudShadowMaterial = material;
+        this.scene.add(this.cloudShadowPlane);
+    },
+
+    /**
      * Set up weather particle systems
      */
     setupWeatherSystems() {
@@ -1722,6 +1833,16 @@ const Map3D = {
         });
         if (this.sunLight) this.sunLight.intensity = 0.8;
 
+        // Update cloud shadow opacity per weather
+        if (this.cloudShadowMaterial) {
+            switch (weather) {
+                case 'rain': this.cloudShadowMaterial.opacity = 0.7; break;
+                case 'fog': this.cloudShadowMaterial.opacity = 0.6; break;
+                case 'snow': this.cloudShadowMaterial.opacity = 0.3; break;
+                default: this.cloudShadowMaterial.opacity = 0.4;
+            }
+        }
+
         switch (weather) {
             case 'rain':
                 this.rainParticles.visible = true;
@@ -1805,6 +1926,31 @@ const Map3D = {
                 );
             }
         });
+
+        // Water wave animation
+        if (this.waterPlane && this.waterGeometry && this.waterOriginalPositions) {
+            const isMobile = 'ontouchstart' in window;
+            const dist = this.camera.position.distanceTo(this.waterPlane.position);
+            // Skip vertex displacement on mobile or when camera is far
+            if (!isMobile && dist < 1500) {
+                const positions = this.waterGeometry.attributes.position;
+                for (let i = 0; i < positions.count; i++) {
+                    const origX = this.waterOriginalPositions[i * 3];
+                    const origY = this.waterOriginalPositions[i * 3 + 1];
+                    const z = Math.sin(origX * 0.05 + time * 1.5) * 1.5 +
+                              Math.cos(origY * 0.04 + time * 1.2) * 1.0;
+                    positions.setZ(i, z);
+                }
+                positions.needsUpdate = true;
+                this.waterGeometry.computeVertexNormals();
+            }
+        }
+
+        // Cloud shadow drift animation
+        if (this.cloudShadowTexture) {
+            this.cloudShadowTexture.offset.x += 0.00008;
+            this.cloudShadowTexture.offset.y += 0.00004;
+        }
 
         // Random lightning during rain
         if (this.currentWeather === 'rain' && Math.random() < 0.002) {

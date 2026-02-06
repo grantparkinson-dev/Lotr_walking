@@ -2108,6 +2108,349 @@ body {
     }
 }
 
+/* ===== Trophy Case ===== */
+.trophy-case-section {
+    background: linear-gradient(135deg,
+        rgba(44, 24, 16, 0.08) 0%,
+        rgba(44, 24, 16, 0.03) 100%);
+    border-radius: 10px;
+    border: 1px solid rgba(44, 24, 16, 0.2);
+    overflow: hidden;
+}
+
+.trophy-case-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.trophy-case-header h3 {
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    color: var(--color-ink);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin: 0;
+}
+
+.trophy-case-toggle-icon {
+    font-size: 0.7rem;
+    color: var(--color-ink-light);
+    transition: transform 0.3s ease;
+}
+
+.trophy-case-section.collapsed .trophy-case-toggle-icon {
+    transform: rotate(-90deg);
+}
+
+.trophy-case-body {
+    padding: 0 0.75rem 0.75rem;
+    max-height: 400px;
+    transition: max-height 0.3s ease, padding 0.3s ease;
+}
+
+.trophy-case-section.collapsed .trophy-case-body {
+    max-height: 0;
+    padding: 0 0.75rem;
+    overflow: hidden;
+}
+
+.badge-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    gap: 0.5rem;
+}
+
+.badge-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 0.5rem 0.25rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.badge-item:hover {
+    background: rgba(255, 215, 0, 0.1);
+}
+
+.badge-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 2px solid #666;
+    background: rgba(44, 24, 16, 0.1);
+    margin-bottom: 0.25rem;
+    transition: all 0.3s ease;
+}
+
+.badge-icon svg {
+    width: 28px;
+    height: 28px;
+    color: #888;
+    transition: color 0.3s ease;
+}
+
+.badge-item.locked .badge-icon {
+    opacity: 0.4;
+    filter: grayscale(1);
+}
+
+.badge-item.unlocked .badge-icon {
+    border-color: var(--color-gold);
+    background: linear-gradient(135deg, rgba(255, 215, 0, 0.15), rgba(184, 134, 11, 0.1));
+    box-shadow: 0 0 12px rgba(255, 215, 0, 0.3);
+}
+
+.badge-item.unlocked .badge-icon svg {
+    color: var(--color-gold);
+}
+
+.badge-name {
+    font-family: var(--font-display);
+    font-size: 0.6rem;
+    color: var(--color-ink-light);
+    line-height: 1.2;
+    max-width: 80px;
+}
+
+.badge-item.unlocked .badge-name {
+    color: var(--color-ink);
+}
+
+/* ===== Step Goal Calculator ===== */
+.goal-calc-section {
+    background: linear-gradient(135deg,
+        rgba(44, 24, 16, 0.08) 0%,
+        rgba(44, 24, 16, 0.03) 100%);
+    border-radius: 10px;
+    border: 1px solid rgba(44, 24, 16, 0.2);
+    overflow: hidden;
+}
+
+.goal-calc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.goal-calc-header h3 {
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    color: var(--color-ink);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin: 0;
+}
+
+.goal-calc-toggle-icon {
+    font-size: 0.7rem;
+    color: var(--color-ink-light);
+    transition: transform 0.3s ease;
+}
+
+.goal-calc-section.collapsed .goal-calc-toggle-icon {
+    transform: rotate(-90deg);
+}
+
+.goal-calc-body {
+    padding: 0 0.75rem 0.75rem;
+    max-height: 300px;
+    transition: max-height 0.3s ease, padding 0.3s ease;
+}
+
+.goal-calc-section.collapsed .goal-calc-body {
+    max-height: 0;
+    padding: 0 0.75rem;
+    overflow: hidden;
+}
+
+.goal-calc-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.goal-calc-label {
+    font-family: var(--font-display);
+    font-size: 0.7rem;
+    color: var(--color-ink-light);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.goal-calc-select,
+.goal-calc-date {
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    padding: 0.5rem 0.75rem;
+    min-height: 44px;
+    border: 2px solid var(--color-gold-dark);
+    border-radius: 8px;
+    background: linear-gradient(135deg, rgba(244, 228, 188, 0.9), rgba(212, 196, 160, 0.7));
+    color: var(--color-ink);
+    cursor: pointer;
+    transition: border-color 0.2s ease;
+}
+
+.goal-calc-select:focus,
+.goal-calc-date:focus {
+    outline: none;
+    border-color: var(--color-gold);
+    box-shadow: 0 0 8px rgba(255, 215, 0, 0.3);
+}
+
+.goal-calc-result {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(184, 134, 11, 0.05));
+    border-radius: 8px;
+    border-left: 3px solid var(--color-gold-dark);
+    font-size: 0.85rem;
+    color: var(--color-ink);
+    line-height: 1.5;
+    min-height: 2.5rem;
+}
+
+.goal-calc-result .goal-number {
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--color-gold-dark);
+}
+
+.goal-calc-result .goal-warning {
+    color: var(--color-ink-light);
+    font-style: italic;
+    font-size: 0.8rem;
+}
+
+/* ===== Share Card Modal ===== */
+.share-card-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.6);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.share-card-modal.visible {
+    opacity: 1;
+    visibility: visible;
+}
+
+.share-card-content {
+    background: linear-gradient(145deg, rgba(30, 25, 18, 0.98), rgba(20, 15, 10, 0.98));
+    border: 3px solid #d4af37;
+    border-radius: 12px;
+    padding: 1.5rem;
+    max-width: 660px;
+    width: 95%;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.8);
+    position: relative;
+}
+
+.share-card-content canvas {
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    display: block;
+}
+
+.share-card-close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid #666;
+    color: #ccc;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1.3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    z-index: 1;
+}
+
+.share-card-close:hover {
+    background: rgba(200, 50, 50, 0.8);
+    color: #fff;
+}
+
+.share-card-actions {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.share-card-btn {
+    flex: 1;
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    padding: 0.6rem 1rem;
+    min-height: 44px;
+    border: 2px solid var(--color-gold-dark);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-parchment);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    letter-spacing: 0.05em;
+}
+
+.share-card-btn:hover {
+    background: rgba(255, 215, 0, 0.1);
+    border-color: var(--color-gold);
+}
+
+.share-card-btn-primary {
+    background: linear-gradient(135deg, var(--color-gold-dark), var(--color-gold));
+    color: var(--color-ink);
+    border-color: var(--color-gold);
+}
+
+.share-card-btn-primary:hover {
+    background: linear-gradient(135deg, var(--color-gold), #ffdd44);
+    box-shadow: 0 0 15px rgba(255, 215, 0, 0.4);
+}
+
+@media (max-width: 600px) {
+    .share-card-modal {
+        align-items: flex-end;
+    }
+
+    .share-card-content {
+        width: 100%;
+        max-width: 100%;
+        border-radius: 16px 16px 0 0;
+        max-height: 85vh;
+        overflow-y: auto;
+    }
+}
+
 /* ===== Print Styles ===== */
 @media print {
     .loading-overlay {

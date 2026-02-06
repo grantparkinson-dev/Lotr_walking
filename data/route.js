@@ -304,6 +304,59 @@ const JourneyRoute = {
         'Fangorn Forest': 'assets/pois/fanghornforest.png',
     },
 
+    // Achievement badges - unlockable milestones
+    badges: [
+        {
+            id: 'left-the-shire',
+            name: 'Left the Shire',
+            description: 'You took the first steps on your journey. Every great adventure begins with a single step.',
+            milesRequired: 1,
+            icon: `<svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="38" r="20" stroke="currentColor" stroke-width="2.5"/><path d="M22 38c0-6 4-12 10-12s10 6 10 12" fill="currentColor" opacity="0.3"/><path d="M22 38a10 10 0 0 1 20 0" stroke="currentColor" stroke-width="2"/><circle cx="32" cy="34" r="3" fill="currentColor"/><rect x="30" y="26" width="4" height="6" rx="2" fill="currentColor"/></svg>`
+        },
+        {
+            id: 'survived-weathertop',
+            name: 'Survived Weathertop',
+            description: 'You braved the ancient watchtower and survived the Nazgul. The wound may heal, but the memory lingers.',
+            milesRequired: 240,
+            icon: `<svg viewBox="0 0 64 64" fill="none"><path d="M32 8L40 28H24L32 8Z" fill="currentColor" opacity="0.3"/><path d="M32 8L40 28H24L32 8Z" stroke="currentColor" stroke-width="2"/><path d="M20 56L32 20L44 56" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M24 46h16" stroke="currentColor" stroke-width="2"/><circle cx="32" cy="14" r="3" fill="currentColor"/></svg>`
+        },
+        {
+            id: 'fellowship-formed',
+            name: 'Fellowship Formed',
+            description: 'Nine walkers set out from Rivendell. The fate of Middle-earth rests on your feet.',
+            milesRequired: 458,
+            icon: `<svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="20" r="4" fill="currentColor"/><circle cx="20" cy="24" r="3" fill="currentColor" opacity="0.7"/><circle cx="44" cy="24" r="3" fill="currentColor" opacity="0.7"/><circle cx="14" cy="30" r="2.5" fill="currentColor" opacity="0.5"/><circle cx="50" cy="30" r="2.5" fill="currentColor" opacity="0.5"/><circle cx="18" cy="38" r="2.5" fill="currentColor" opacity="0.5"/><circle cx="46" cy="38" r="2.5" fill="currentColor" opacity="0.5"/><circle cx="24" cy="44" r="2" fill="currentColor" opacity="0.4"/><circle cx="40" cy="44" r="2" fill="currentColor" opacity="0.4"/><path d="M32 28v24" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"/></svg>`
+        },
+        {
+            id: 'through-the-mines',
+            name: 'Through the Mines',
+            description: 'You passed through the darkness of Moria. You cannot always be torn in two.',
+            milesRequired: 840,
+            icon: `<svg viewBox="0 0 64 64" fill="none"><path d="M16 52L32 12L48 52" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M12 52L32 12L52 52" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M22 36h20" stroke="currentColor" stroke-width="2"/><path d="M18 44h28" stroke="currentColor" stroke-width="2"/><circle cx="32" cy="24" r="4" stroke="currentColor" stroke-width="2"/></svg>`
+        },
+        {
+            id: 'light-of-earendil',
+            name: 'Light of Earendil',
+            description: 'You reached the Golden Wood and received the light of the Evenstar. A light in dark places.',
+            milesRequired: 920,
+            icon: `<svg viewBox="0 0 64 64" fill="none"><path d="M32 8v48M8 32h48M14 14l36 36M50 14L14 50" stroke="currentColor" stroke-width="1.5" opacity="0.4"/><circle cx="32" cy="32" r="8" fill="currentColor" opacity="0.3"/><circle cx="32" cy="32" r="5" fill="currentColor" opacity="0.5"/><circle cx="32" cy="32" r="2" fill="currentColor"/><circle cx="32" cy="32" r="12" stroke="currentColor" stroke-width="2"/></svg>`
+        },
+        {
+            id: 'into-mordor',
+            name: 'Into Mordor',
+            description: 'One does not simply walk into Mordor... but you did. The Black Gate is behind you.',
+            milesRequired: 1474,
+            icon: `<svg viewBox="0 0 64 64" fill="none"><path d="M8 52V20a4 4 0 0 1 4-4h8V8h24v8h8a4 4 0 0 1 4 4v32" stroke="currentColor" stroke-width="2.5"/><path d="M24 52V32h16v20" stroke="currentColor" stroke-width="2"/><path d="M8 52h48" stroke="currentColor" stroke-width="2.5"/><circle cx="32" cy="40" r="2" fill="currentColor"/><path d="M20 16v-4h24v4" stroke="currentColor" stroke-width="1.5"/></svg>`
+        },
+        {
+            id: 'ring-bearer',
+            name: 'The Ring Bearer',
+            description: 'You reached Mount Doom. The quest is fulfilled. You are a true Ring Bearer.',
+            milesRequired: 1800,
+            icon: `<svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="18" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="12" stroke="currentColor" stroke-width="1.5" opacity="0.5"/><path d="M32 14a18 18 0 0 1 0 36" stroke="currentColor" stroke-width="3" stroke-dasharray="4 3"/></svg>`
+        }
+    ],
+
     /**
      * Get the waypoint at or before a given mile marker
      * @param {number} miles - Current miles traveled
