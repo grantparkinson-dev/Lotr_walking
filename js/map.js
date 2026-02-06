@@ -266,8 +266,13 @@ const MapRenderer = {
             }
         });
 
-        // Hide hint after first interaction
+        // Set touch-appropriate hint text
         const hint = document.getElementById('mapHint');
+        if ('ontouchstart' in window) {
+            hint.textContent = 'Pinch to zoom \u2022 Drag to pan';
+        }
+
+        // Hide hint after first interaction
         ['wheel', 'mousedown', 'touchstart'].forEach(event => {
             this.viewport.addEventListener(event, () => {
                 hint.classList.add('hidden');
@@ -505,7 +510,7 @@ const MapRenderer = {
             group.appendChild(circle);
             group.appendChild(innerCircle);
 
-            // Add hover events for tooltip
+            // Add hover events for tooltip (desktop)
             group.addEventListener('mouseenter', (e) => {
                 this.showTooltip(waypoint, e);
             });
@@ -516,6 +521,15 @@ const MapRenderer = {
 
             group.addEventListener('mouseleave', () => {
                 this.hideTooltip();
+            });
+
+            // Tap handler for mobile - opens full POI info panel
+            group.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.hideTooltip();
+                if (typeof App !== 'undefined' && App.showPoiInfoPanel) {
+                    App.showPoiInfoPanel(waypoint.name);
+                }
             });
 
             this.landmarksGroup.appendChild(group);

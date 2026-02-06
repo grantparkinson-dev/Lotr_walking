@@ -111,93 +111,8 @@ const Map3D = {
         '_default': { w: 16, h: 16 }
     },
 
-    // POI Lore for tooltips - what happened to Frodo & Sam here
-    poiLore: {
-        'Hobbiton': 'Where Frodo inherited Bag End from Bilbo and began his journey with the One Ring. Sam joined as his loyal companion.',
-        'Bree': 'At the Prancing Pony inn, the hobbits met Strider (Aragorn) who became their guide. Frodo accidentally put on the Ring here.',
-        'Weathertop': 'The Witch-king stabbed Frodo with a Morgul blade. Sam bravely defended his wounded master with a burning brand.',
-        'Rivendell': 'Frodo recovered from his wound and the Council of Elrond formed the Fellowship. Frodo volunteered to carry the Ring to Mordor.',
-        'Hollin Ridge': 'The Fellowship rested here before attempting the Redhorn Pass. Crebain spies forced them toward Moria.',
-        'West Gate of Moria': 'Gandalf spoke "Mellon" to open the doors. The Watcher in the Water attacked, and they fled into darkness.',
-        'Exit of Moria': 'After Gandalf fell fighting the Balrog, the Fellowship emerged grief-stricken. Sam comforted a devastated Frodo.',
-        'Lothlórien': 'Lady Galadriel showed Frodo visions in her mirror. She gave him the Phial of Galadriel - "a light in dark places."',
-        'Argonath': 'The Fellowship passed between the towering statues of Isildur and Anárion. The end of their united journey approached.',
-        'Dead Marshes': 'Gollum led Frodo and Sam through the haunted swamp. Frodo nearly fell to the ghostly lights of fallen warriors.',
-        'Black Gate': 'Frodo and Sam saw the impossible strength of Mordor\'s entrance. Gollum convinced them to take the secret path.',
-        'Morgul Road': 'They witnessed the Witch-king lead his army to war. The Ring pulled toward Minas Morgul, but Sam kept Frodo moving.',
-        'Cirith Ungol': 'Gollum led them to Shelob\'s lair. Sam fought the giant spider and believed Frodo dead, taking the Ring briefly.',
-        'Mount Doom': 'At the Crack of Doom, Frodo claimed the Ring. Gollum bit off his finger and fell into the fire, destroying the Ring forever.',
-        'Minas Tirith': 'The White City of Gondor where Gandalf brought Pippin. Later the armies gathered here before the final battle.',
-        'Minas Morgul': 'The Tower of Black Sorcery, once Minas Ithil. Home of the Nazgûl, its green glow filled Frodo with dread.',
-        'Helm\'s Deep': 'The fortress where Rohan made their stand against Saruman\'s army of 10,000 Uruk-hai.',
-        'Edoras': 'Golden hall of Meduseld where Gandalf freed King Théoden from Saruman\'s influence.',
-        'Fangorn Forest': 'Ancient forest of the Ents. Merry and Pippin met Treebeard here, leading to the march on Isengard.',
-        'Emyn Muil': 'The maze of sharp rocks where Frodo and Sam captured Gollum and made him swear to guide them.',
-    },
-
-    // Detailed POI information for info panels
-    poiDetailedInfo: {
-        'Hobbiton': {
-            region: 'The Shire',
-            funFact: 'Bag End was built into the Hill by Bungo Baggins for his wife Belladonna Took, and later inherited by Bilbo and then Frodo.'
-        },
-        'Bree': {
-            region: 'Bree-land',
-            funFact: 'Bree is one of the few places where Hobbits and Men live together. The Prancing Pony has been run by the Butterbur family for generations.'
-        },
-        'Weathertop': {
-            region: 'Arnor (ruins)',
-            funFact: 'Originally called Amon Sûl, it held the chief Palantír of the North Kingdom. The tower was destroyed in 1409 of the Third Age.'
-        },
-        'Rivendell': {
-            region: 'Eastern Eriador',
-            funFact: 'Founded by Elrond in 1697 of the Second Age, Rivendell remained hidden and protected for over 6,000 years.'
-        },
-        'Lothlórien': {
-            region: 'East of the Misty Mountains',
-            funFact: 'The mallorn trees of Lothlórien were a gift from the Elves of Tol Eressëa. They only grow in this forest in Middle-earth.'
-        },
-        'Minas Tirith': {
-            region: 'Gondor',
-            funFact: 'The White City has seven levels, each wall higher than the one below. The Tower of Ecthelion rises 300 feet above the citadel.'
-        },
-        'Mount Doom': {
-            region: 'Mordor',
-            funFact: 'Sauron chose this mountain specifically because its fires were hot enough to forge the One Ring - and the only fires that could unmake it.'
-        },
-        'Helm\'s Deep': {
-            region: 'Rohan',
-            funFact: 'Named after Helm Hammerhand, a King of Rohan who took refuge here during the Long Winter and became a figure of legend.'
-        },
-        'Edoras': {
-            region: 'Rohan',
-            funFact: 'Meduseld, the Golden Hall, is so named because its roof is thatched with gold. It can be seen glittering from miles away.'
-        },
-        'Black Gate': {
-            region: 'Mordor',
-            funFact: 'The Morannon was built by Sauron in the Second Age. Its iron gates are 60 feet high and guarded by the Towers of the Teeth.'
-        },
-        'Dead Marshes': {
-            region: 'Between Emyn Muil and Mordor',
-            funFact: 'The marshes expanded to cover the graves of those who fell in the Battle of Dagorlad at the end of the Second Age.'
-        },
-        'Cirith Ungol': {
-            region: 'Ephel Dúath (Mountains of Shadow)',
-            funFact: 'Shelob is the last child of Ungoliant, the primordial spider who helped Morgoth destroy the Two Trees of Valinor.'
-        },
-        'Fangorn Forest': {
-            region: 'Beneath the southern Misty Mountains',
-            funFact: 'Treebeard is the oldest living thing in Middle-earth, having walked the forests before even the Elves awoke.'
-        },
-        'Argonath': {
-            region: 'Northern Gondor',
-            funFact: 'The statues of Isildur and Anárion are carved from the cliffs themselves and stand over 400 feet tall.'
-        },
-        'Minas Morgul': {
-            region: 'Mordor',
-            funFact: 'Once called Minas Ithil (Tower of the Moon), it was captured by the Nazgûl in 2002 of the Third Age.'
-        }
-    },
+    // Lore data now centralized in JourneyRoute (data/route.js)
+    // Access via JourneyRoute.poiLore, JourneyRoute.poiDetailedInfo, JourneyRoute.poiQuotes
 
     /**
      * Initialize the 3D map
@@ -302,8 +217,8 @@ const Map3D = {
      */
     showPoiInfoPanel(name) {
         const waypoint = JourneyRoute.waypoints.find(w => w.name === name);
-        const lore = this.poiLore[name] || 'A mysterious location along the journey.';
-        const detailedInfo = this.poiDetailedInfo[name] || {};
+        const lore = JourneyRoute.poiLore[name] || 'A mysterious location along the journey.';
+        const detailedInfo = JourneyRoute.poiDetailedInfo[name] || {};
 
         const miles = waypoint ? waypoint.miles : '???';
         const description = waypoint ? waypoint.description : detailedInfo.description || '';
@@ -442,6 +357,14 @@ const Map3D = {
         this.infoPanel.style.visibility = 'hidden';
     },
 
+    // Swipe and tour state
+    currentPoiIndex: 0,
+    swipeStartX: 0,
+    swipeStartY: 0,
+    isSwipingPoi: false,
+    tourActive: false,
+    tourTimeout: null,
+
     /**
      * Set up event listeners for interaction
      */
@@ -455,6 +378,157 @@ const Map3D = {
 
         // Navigation button controls
         this.setupNavButtons();
+
+        // Swipe to cycle POIs (4.3)
+        this.setupSwipeToCycle(container);
+
+        // Auto-tour button (4.4)
+        this.setupTourButton();
+    },
+
+    /**
+     * Set up horizontal swipe to cycle through POIs (4.3)
+     */
+    setupSwipeToCycle(container) {
+        container.addEventListener('touchstart', (e) => {
+            if (e.touches.length !== 1) return;
+            this.swipeStartX = e.touches[0].clientX;
+            this.swipeStartY = e.touches[0].clientY;
+            this.isSwipingPoi = false;
+        }, { passive: true });
+
+        container.addEventListener('touchend', (e) => {
+            if (!this.swipeStartX) return;
+            const dx = (e.changedTouches[0] || {}).clientX - this.swipeStartX;
+            const dy = (e.changedTouches[0] || {}).clientY - this.swipeStartY;
+
+            // Only trigger if horizontal swipe is dominant and exceeds threshold
+            if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2) {
+                const waypoints = JourneyRoute.waypoints;
+                if (dx < 0) {
+                    // Swipe left → next POI
+                    this.currentPoiIndex = Math.min(this.currentPoiIndex + 1, waypoints.length - 1);
+                } else {
+                    // Swipe right → previous POI
+                    this.currentPoiIndex = Math.max(this.currentPoiIndex - 1, 0);
+                }
+
+                const wp = waypoints[this.currentPoiIndex];
+                const pos = this.mapToWorld(wp.x, wp.y);
+                this.smoothFocusOn(pos.x, pos.z, true);
+
+                // Show label
+                const label = document.getElementById('swipePoiLabel');
+                if (label) {
+                    label.textContent = wp.name;
+                    label.classList.add('visible');
+                    clearTimeout(this._swipeLabelTimeout);
+                    this._swipeLabelTimeout = setTimeout(() => label.classList.remove('visible'), 2000);
+                }
+            }
+            this.swipeStartX = 0;
+            this.swipeStartY = 0;
+        });
+    },
+
+    /**
+     * Set up auto-tour button (4.4)
+     */
+    setupTourButton() {
+        const tourBtn = document.getElementById('tourBtn');
+        const tourIndicator = document.getElementById('tourIndicator');
+        if (!tourBtn) return;
+
+        tourBtn.addEventListener('click', () => {
+            if (this.tourActive) {
+                this.stopTour();
+            } else {
+                this.startTour();
+            }
+        });
+
+        if (tourIndicator) {
+            tourIndicator.addEventListener('click', () => this.stopTour());
+        }
+
+        // Cancel tour on any user camera interaction
+        if (this.controls) {
+            this.controls.addEventListener('start', () => {
+                if (this.tourActive) this.stopTour();
+            });
+        }
+    },
+
+    /**
+     * Start auto-tour through waypoints (4.4)
+     */
+    startTour() {
+        this.tourActive = true;
+        this.currentPoiIndex = 0;
+
+        const tourBtn = document.getElementById('tourBtn');
+        const indicator = document.getElementById('tourIndicator');
+        if (tourBtn) tourBtn.textContent = 'Stop';
+        if (indicator) indicator.classList.add('active');
+
+        this.tourStep();
+    },
+
+    /**
+     * Execute one step of the tour
+     */
+    tourStep() {
+        if (!this.tourActive) return;
+
+        const waypoints = JourneyRoute.waypoints;
+        if (this.currentPoiIndex >= waypoints.length) {
+            this.stopTour();
+            return;
+        }
+
+        const wp = waypoints[this.currentPoiIndex];
+        const pos = this.mapToWorld(wp.x, wp.y);
+        this.smoothFocusOn(pos.x, pos.z, true);
+
+        // Show the POI label
+        const label = document.getElementById('swipePoiLabel');
+        if (label) {
+            label.textContent = wp.name;
+            label.classList.add('visible');
+        }
+
+        // Brief info panel display
+        if (typeof App !== 'undefined' && App.showPoiInfoPanel) {
+            setTimeout(() => {
+                if (this.tourActive) App.showPoiInfoPanel(wp.name);
+            }, 800);
+        }
+
+        this.currentPoiIndex++;
+
+        // Move to next waypoint after pause
+        this.tourTimeout = setTimeout(() => {
+            if (typeof App !== 'undefined') App.hidePoiInfoPanel();
+            if (label) label.classList.remove('visible');
+            setTimeout(() => this.tourStep(), 500);
+        }, 3000);
+    },
+
+    /**
+     * Stop the auto-tour
+     */
+    stopTour() {
+        this.tourActive = false;
+        if (this.tourTimeout) clearTimeout(this.tourTimeout);
+
+        const tourBtn = document.getElementById('tourBtn');
+        const indicator = document.getElementById('tourIndicator');
+        const label = document.getElementById('swipePoiLabel');
+
+        if (tourBtn) tourBtn.textContent = 'Tour';
+        if (indicator) indicator.classList.remove('active');
+        if (label) label.classList.remove('visible');
+        if (typeof App !== 'undefined') App.hidePoiInfoPanel();
     },
 
     /**
@@ -469,43 +543,45 @@ const Map3D = {
             });
         });
 
-        // D-pad movement buttons
+        // D-pad movement buttons (mouse + touch)
         document.querySelectorAll('[data-dir]').forEach(btn => {
-            btn.addEventListener('mousedown', () => {
+            const startHandler = () => {
                 const dir = btn.dataset.dir;
                 if (dir === 'up') this.keys.forward = true;
                 if (dir === 'down') this.keys.backward = true;
                 if (dir === 'left') this.keys.left = true;
                 if (dir === 'right') this.keys.right = true;
-            });
-            btn.addEventListener('mouseup', () => {
+            };
+            const stopHandler = () => {
                 this.keys.forward = false;
                 this.keys.backward = false;
                 this.keys.left = false;
                 this.keys.right = false;
-            });
-            btn.addEventListener('mouseleave', () => {
-                this.keys.forward = false;
-                this.keys.backward = false;
-                this.keys.left = false;
-                this.keys.right = false;
-            });
+            };
+            btn.addEventListener('mousedown', startHandler);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); startHandler(); }, { passive: false });
+            btn.addEventListener('mouseup', stopHandler);
+            btn.addEventListener('touchend', stopHandler);
+            btn.addEventListener('mouseleave', stopHandler);
+            btn.addEventListener('touchcancel', stopHandler);
         });
 
-        // Zoom buttons
+        // Zoom buttons (mouse + touch)
         document.querySelectorAll('[data-zoom]').forEach(btn => {
-            btn.addEventListener('mousedown', () => {
+            const startHandler = () => {
                 if (btn.dataset.zoom === 'in') this.keys.zoomIn = true;
                 if (btn.dataset.zoom === 'out') this.keys.zoomOut = true;
-            });
-            btn.addEventListener('mouseup', () => {
+            };
+            const stopHandler = () => {
                 this.keys.zoomIn = false;
                 this.keys.zoomOut = false;
-            });
-            btn.addEventListener('mouseleave', () => {
-                this.keys.zoomIn = false;
-                this.keys.zoomOut = false;
-            });
+            };
+            btn.addEventListener('mousedown', startHandler);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); startHandler(); }, { passive: false });
+            btn.addEventListener('mouseup', stopHandler);
+            btn.addEventListener('touchend', stopHandler);
+            btn.addEventListener('mouseleave', stopHandler);
+            btn.addEventListener('touchcancel', stopHandler);
         });
 
         // Reset view button
@@ -764,7 +840,7 @@ const Map3D = {
         if (intersects.length > 0) {
             const poi = intersects[0].object;
             const name = poi.userData.name;
-            const lore = this.poiLore[name] || `A location along the journey to Mount Doom.`;
+            const lore = JourneyRoute.poiLore[name] || `A location along the journey to Mount Doom.`;
 
             this.tooltip.innerHTML = `<strong style="color: #ffd700; font-size: 15px;">${name}</strong><br><br>${lore}`;
             this.tooltip.style.opacity = '1';
@@ -824,7 +900,12 @@ const Map3D = {
             const poi = intersects[0].object;
             const name = poi.userData.name;
             this.smoothFocusOn(poi.position.x, poi.position.z, true);
-            this.showPoiInfoPanel(name);
+            // Use unified POI panel
+            if (typeof App !== 'undefined' && App.showPoiInfoPanel) {
+                App.showPoiInfoPanel(name);
+            } else {
+                this.showPoiInfoPanel(name);
+            }
         }
     },
 
@@ -925,15 +1006,29 @@ const Map3D = {
     setupControls() {
         this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
         this.controls.enableDamping = true;
-        this.controls.dampingFactor = 0.08;
         this.controls.minDistance = 150;
         this.controls.maxDistance = 2000;
         this.controls.minPolarAngle = 0.3;
         this.controls.maxPolarAngle = Math.PI / 2.2;
         this.controls.enablePan = true;
-        this.controls.panSpeed = 1.2;
-        this.controls.rotateSpeed = 0.8;
         this.controls.zoomSpeed = 1.5;
+
+        const isMobile = 'ontouchstart' in window;
+        if (isMobile) {
+            // Touch-optimized settings
+            this.controls.dampingFactor = 0.12;
+            this.controls.rotateSpeed = 1.0;
+            this.controls.panSpeed = 1.5;
+            // Explicit touch mapping: ONE finger = ROTATE, TWO fingers = DOLLY_PAN
+            this.controls.touches = {
+                ONE: THREE.TOUCH.ROTATE,
+                TWO: THREE.TOUCH.DOLLY_PAN
+            };
+        } else {
+            this.controls.dampingFactor = 0.08;
+            this.controls.rotateSpeed = 0.8;
+            this.controls.panSpeed = 1.2;
+        }
 
         // Smooth keyboard controls
         this.controls.keys = {

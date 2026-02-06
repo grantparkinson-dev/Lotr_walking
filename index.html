@@ -82,6 +82,10 @@
                 </div>
                 <!-- 3D Map Container (hidden by default) -->
                 <div class="map3d-container" id="map3dContainer" style="display: none;"></div>
+                <!-- Swipe POI label (3D mode) -->
+                <div class="swipe-poi-label" id="swipePoiLabel"></div>
+                <!-- Tour mode indicator -->
+                <div class="tour-indicator" id="tourIndicator">Touring... (tap to stop)</div>
                 <!-- 3D Navigation Controls (shown in 3D mode) -->
                 <div class="map3d-nav-controls" id="map3dNavControls" style="display: none;">
                     <div class="nav-section">
@@ -106,13 +110,32 @@
                     </div>
                     <div class="nav-section">
                         <button class="nav-btn nav-btn-wide" id="resetView3D" title="Reset View">Reset View</button>
+                        <button class="nav-btn nav-btn-wide nav-btn-primary" id="tourBtn" title="Auto Tour">Tour</button>
                     </div>
                 </div>
-                <div class="map-hint" id="mapHint">Scroll to zoom • Drag to pan</div>
-                <div class="map-hint map3d-hint" id="map3dHint" style="display: none;">WASD/Arrows to move • Scroll to zoom • Drag to rotate • Click POI to focus</div>
+                <div class="map-hint" id="mapHint">Scroll to zoom &bull; Drag to pan</div>
+                <div class="map-hint map3d-hint" id="map3dHint" style="display: none;">WASD/Arrows to move &bull; Scroll to zoom &bull; Drag to rotate &bull; Click POI to focus</div>
             </div>
 
-            <aside class="stats-panel">
+            <!-- Unified POI Info Panel (works in both 2D and 3D) -->
+            <div class="poi-info-panel" id="poiInfoPanel">
+                <button class="poi-info-close" id="poiInfoClose">&times;</button>
+                <div class="poi-info-image" id="poiInfoImage"></div>
+                <div class="poi-info-content">
+                    <h3 class="poi-info-name" id="poiInfoName"></h3>
+                    <div class="poi-info-meta" id="poiInfoMeta"></div>
+                    <p class="poi-info-description" id="poiInfoDescription"></p>
+                    <div class="poi-info-lore" id="poiInfoLore"></div>
+                    <blockquote class="poi-info-quote" id="poiInfoQuote"></blockquote>
+                    <div class="poi-info-fact" id="poiInfoFact"></div>
+                    <div class="poi-info-walkers" id="poiInfoWalkers"></div>
+                </div>
+            </div>
+
+            <aside class="stats-panel" id="statsPanel">
+                <div class="stats-drag-handle" id="statsDragHandle">
+                    <div class="drag-handle-bar"></div>
+                </div>
                 <div class="stats-header">
                     <h2>Fellowship Progress</h2>
                     <div class="walker-toggle">
@@ -147,6 +170,9 @@
                 </div>
             </aside>
         </main>
+
+        <!-- Journey Timeline Strip -->
+        <div class="journey-timeline" id="journeyTimeline"></div>
 
         <footer class="footer">
             <p>"Not all those who wander are lost."</p>
