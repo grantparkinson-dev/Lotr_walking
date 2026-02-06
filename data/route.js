@@ -32,6 +32,7 @@ const JourneyRoute = {
         x: 35.26,
         y: 24.77,
         miles: 0,
+        elevation: 300,
         description: 'The peaceful home of hobbits in the Shire, where the journey begins.'
     },
     {
@@ -39,6 +40,7 @@ const JourneyRoute = {
         x: 42.41,
         y: 25.74,
         miles: 135,
+        elevation: 400,
         description: 'A village of Men where hobbits first meet Strider at the Prancing Pony.'
     },
     {
@@ -46,6 +48,7 @@ const JourneyRoute = {
         x: 45.40,
         y: 26.09,
         miles: 240,
+        elevation: 1000,
         description: 'The ancient watchtower where Frodo was wounded by the Witch-king.'
     },
     {
@@ -53,6 +56,7 @@ const JourneyRoute = {
         x: 51.20,
         y: 24.95,
         miles: 458,
+        elevation: 1500,
         description: 'The Last Homely House, realm of Elrond where the Fellowship was formed.'
     },
     {
@@ -60,6 +64,7 @@ const JourneyRoute = {
         x: 52.23,
         y: 33.02,
         miles: 690,
+        elevation: 2000,
         description: 'The ancient land of the Elves, now empty and silent beneath the mountains.'
     },
     {
@@ -67,6 +72,7 @@ const JourneyRoute = {
         x: 50.91,
         y: 35.75,
         miles: 798,
+        elevation: 3500,
         description: 'The Doors of Durin, entrance to the ancient dwarf kingdom of Khazad-dum.'
     },
     {
@@ -74,6 +80,7 @@ const JourneyRoute = {
         x: 52.89,
         y: 35.82,
         miles: 840,
+        elevation: 3000,
         description: 'The eastern gate, where the Fellowship escaped after facing the Balrog.'
     },
     {
@@ -81,6 +88,7 @@ const JourneyRoute = {
         x: 54.91,
         y: 37.34,
         miles: 920,
+        elevation: 800,
         description: 'The Golden Wood, realm of Galadriel and Celeborn.'
     },
     {
@@ -88,6 +96,7 @@ const JourneyRoute = {
         x: 58.18,
         y: 49.09,
         miles: 1309,
+        elevation: 500,
         description: 'The Pillars of the Kings, great statues guarding the northern entrance to Gondor.'
     },
     {
@@ -95,6 +104,7 @@ const JourneyRoute = {
         x: 63.49,
         y: 49.71,
         miles: 1433,
+        elevation: 200,
         description: 'The haunted marshland lit by ghostly lights of the fallen.'
     },
     {
@@ -102,6 +112,7 @@ const JourneyRoute = {
         x: 66.75,
         y: 52.24,
         miles: 1474,
+        elevation: 600,
         description: 'The Morannon, the great gate of Mordor guarded by the towers of the Teeth.'
     },
     {
@@ -109,6 +120,7 @@ const JourneyRoute = {
         x: 65.80,
         y: 53.49,
         miles: 1576,
+        elevation: 400,
         description: 'The road leading to Minas Morgul, the Tower of Black Sorcery.'
     },
     {
@@ -116,6 +128,7 @@ const JourneyRoute = {
         x: 66.78,
         y: 62.98,
         miles: 1634,
+        elevation: 4000,
         description: 'The Pass of the Spider, guarded by the ancient terror Shelob.'
     },
     {
@@ -123,6 +136,7 @@ const JourneyRoute = {
         x: 70.58,
         y: 58.24,
         miles: 1800,
+        elevation: 4500,
         description: 'Orodruin, the Mountain of Fire where the One Ring was forged and must be destroyed.'
     }
 ],

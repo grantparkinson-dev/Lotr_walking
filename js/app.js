@@ -23,6 +23,35 @@ const App = {
     ],
     loadingQuoteIndex: 0,
 
+    // Fun distance comparisons (sorted by distance)
+    distanceComparisons: [
+        { name: 'a marathon', miles: 26.2 },
+        { name: 'London to Paris', miles: 213 },
+        { name: 'NYC to Washington DC', miles: 225 },
+        { name: 'across England', miles: 300 },
+        { name: 'across New Zealand', miles: 990 },
+        { name: 'the Appalachian Trail', miles: 2190 },
+    ],
+
+    /**
+     * Get the best real-world distance comparison for a given mileage
+     */
+    getBestComparison(miles) {
+        if (miles < 10) return null;
+        // Find the largest comparison that's been completed at least once
+        for (let i = this.distanceComparisons.length - 1; i >= 0; i--) {
+            const c = this.distanceComparisons[i];
+            if (miles >= c.miles) {
+                const times = miles / c.miles;
+                if (times >= 1.8) {
+                    return `That's like walking ${c.name}... ${Math.floor(times)} times!`;
+                }
+                return `That's further than ${c.name}!`;
+            }
+        }
+        return null;
+    },
+
     // Bottom sheet state
     bottomSheetEnabled: false,
     bottomSheetCollapsed: true,
@@ -49,6 +78,7 @@ const App = {
         this.setupPoiInfoPanel();
         this.setupBottomSheet();
         this.setupDayNightTheme();
+        this.setupElevationToggle();
 
         this.updateLoadingProgress(30, 'Loading the map of Middle-earth...');
 
@@ -478,6 +508,7 @@ const App = {
         this.renderWalkerCards();
         this.updateCurrentLocation();
         this.renderTimeline();
+        this.renderElevationProfile();
     },
 
     /**
@@ -549,6 +580,118 @@ const App = {
             marker.style.left = (percent * trackWidth) + 'px';
             track.appendChild(marker);
         });
+    },
+
+    /**
+     * Set up elevation profile collapsible toggle
+     */
+    setupElevationToggle() {
+        const toggle = document.getElementById('elevationToggle');
+        const body = document.getElementById('elevationBody');
+        const section = document.getElementById('elevationSection');
+        if (!toggle || !body) return;
+
+        toggle.addEventListener('click', () => {
+            section.classList.toggle('collapsed');
+        });
+    },
+
+    /**
+     * Render the elevation profile SVG chart
+     */
+    renderElevationProfile() {
+        const svg = document.getElementById('elevationSvg');
+        if (!svg) return;
+
+        const waypoints = JourneyRoute.waypoints;
+        const totalMiles = JourneyRoute.totalMiles;
+        const svgW = 600;
+        const svgH = 160;
+        const padTop = 20;
+        const padBottom = 30;
+        const padLeft = 5;
+        const padRight = 5;
+        const chartW = svgW - padLeft - padRight;
+        const chartH = svgH - padTop - padBottom;
+
+        // Find max elevation for scaling
+        const maxElev = Math.max(...waypoints.map(w => w.elevation || 0));
+
+        // Build points for the profile curve
+        const points = waypoints.map(wp => ({
+            x: padLeft + (wp.miles / totalMiles) * chartW,
+            y: padTop + chartH - ((wp.elevation || 0) / maxElev) * chartH,
+            name: wp.name,
+            miles: wp.miles,
+            elevation: wp.elevation || 0
+        }));
+
+        // Create smooth bezier path through points
+        let pathD = `M ${points[0].x} ${points[0].y}`;
+        for (let i = 0; i < points.length - 1; i++) {
+            const p0 = points[i];
+            const p1 = points[i + 1];
+            const cpx = (p0.x + p1.x) / 2;
+            pathD += ` C ${cpx} ${p0.y}, ${cpx} ${p1.y}, ${p1.x} ${p1.y}`;
+        }
+
+        // Fill path (closes to bottom)
+        const fillD = pathD + ` L ${points[points.length - 1].x} ${padTop + chartH} L ${points[0].x} ${padTop + chartH} Z`;
+
+        let svgContent = `
+            <defs>
+                <linearGradient id="elevFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="rgba(139, 119, 85, 0.6)"/>
+                    <stop offset="50%" stop-color="rgba(76, 112, 60, 0.4)"/>
+                    <stop offset="100%" stop-color="rgba(76, 112, 60, 0.1)"/>
+                </linearGradient>
+            </defs>
+            <path d="${fillD}" fill="url(#elevFill)" stroke="none"/>
+            <path d="${pathD}" fill="none" stroke="#c9a227" stroke-width="2" stroke-linejoin="round"/>
+        `;
+
+        // Add waypoint dots and labels (only show a subset to avoid crowding)
+        const labelIndices = [0, 2, 3, 5, 7, 10, 12, 13]; // key waypoints
+        points.forEach((p, i) => {
+            svgContent += `<circle cx="${p.x}" cy="${p.y}" r="3" fill="#ffd700" stroke="#1a1209" stroke-width="1"/>`;
+            if (labelIndices.includes(i)) {
+                const shortName = p.name.replace('West Gate of ', '').replace('Exit of ', '');
+                svgContent += `<text x="${p.x}" y="${p.y - 7}" text-anchor="middle" fill="#c9a227" font-size="7" font-family="'Cinzel', serif">${this.escapeHtml(shortName)}</text>`;
+            }
+        });
+
+        // Elevation axis labels
+        svgContent += `<text x="${padLeft}" y="${padTop + chartH + 12}" fill="#8b7355" font-size="7" font-family="sans-serif">0 ft</text>`;
+        svgContent += `<text x="${padLeft}" y="${padTop + 8}" fill="#8b7355" font-size="7" font-family="sans-serif">${maxElev.toLocaleString()} ft</text>`;
+
+        // Add walker position markers
+        if (this.allWalkers && this.allWalkers.length > 0) {
+            this.allWalkers.forEach((walker, index) => {
+                const miles = walker.miles || JourneyRoute.stepsToMiles(walker.steps);
+                const wxRatio = miles / totalMiles;
+                const wx = padLeft + wxRatio * chartW;
+
+                // Interpolate elevation at walker position
+                let walkerElev = 0;
+                for (let i = 0; i < waypoints.length - 1; i++) {
+                    if (miles >= waypoints[i].miles && miles <= waypoints[i + 1].miles) {
+                        const segRatio = (miles - waypoints[i].miles) / (waypoints[i + 1].miles - waypoints[i].miles);
+                        walkerElev = (waypoints[i].elevation || 0) + segRatio * ((waypoints[i + 1].elevation || 0) - (waypoints[i].elevation || 0));
+                        break;
+                    }
+                }
+                if (miles >= waypoints[waypoints.length - 1].miles) {
+                    walkerElev = waypoints[waypoints.length - 1].elevation || 0;
+                }
+
+                const wy = padTop + chartH - (walkerElev / maxElev) * chartH;
+                const color = index === 0 ? '#4a90a4' : '#a44a6c';
+                svgContent += `<circle cx="${wx}" cy="${wy}" r="5" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
+                svgContent += `<line x1="${wx}" y1="${wy + 5}" x2="${wx}" y2="${padTop + chartH}" stroke="${color}" stroke-width="1" stroke-dasharray="3,3" opacity="0.5"/>`;
+            });
+        }
+
+        svg.innerHTML = svgContent;
     },
 
     /**
@@ -653,10 +796,60 @@ const App = {
                     </div>
                     <div class="progress-text">${percent.toFixed(1)}% complete</div>
                 </div>
+                ${this.getBestComparison(miles) ? `
+                <div class="fun-fact-row">
+                    <span>${this.getBestComparison(miles)}</span>
+                </div>
+                ` : ''}
             `;
 
             container.appendChild(card);
         });
+
+        // "By the Numbers" fun stats section
+        this.renderFunStats(container, walkersToShow);
+    },
+
+    /**
+     * Render the "By the Numbers" fun stats section
+     */
+    renderFunStats(container, walkers) {
+        if (!walkers || walkers.length === 0) return;
+
+        const totalMiles = walkers.reduce((sum, w) => sum + (w.miles || JourneyRoute.stepsToMiles(w.steps)), 0);
+        const totalSteps = walkers.reduce((sum, w) => sum + (w.steps || 0), 0);
+        const footballFields = Math.round(totalMiles * 17.6);
+        const marathons = (totalMiles / 26.2).toFixed(1);
+
+        // Days since start for second breakfast calculation
+        const startDate = walkers[0].startDate || new Date('2024-10-01');
+        const daysOnRoad = Math.max(1, Math.floor((Date.now() - new Date(startDate).getTime()) / (1000 * 60 * 60 * 24)));
+        const secondBreakfasts = daysOnRoad; // Hobbits have second breakfast every day!
+
+        const statsCard = document.createElement('div');
+        statsCard.className = 'fun-stats-card';
+        statsCard.innerHTML = `
+            <h4>By the Numbers</h4>
+            <div class="fun-stats-grid">
+                <div class="fun-stat">
+                    <span class="fun-stat-value">${totalMiles.toFixed(0)}</span>
+                    <span class="fun-stat-label">Combined miles</span>
+                </div>
+                <div class="fun-stat">
+                    <span class="fun-stat-value">${marathons}</span>
+                    <span class="fun-stat-label">Marathons completed</span>
+                </div>
+                <div class="fun-stat">
+                    <span class="fun-stat-value">${footballFields.toLocaleString()}</span>
+                    <span class="fun-stat-label">Football fields</span>
+                </div>
+                <div class="fun-stat">
+                    <span class="fun-stat-value">${secondBreakfasts}</span>
+                    <span class="fun-stat-label">Second breakfasts enjoyed</span>
+                </div>
+            </div>
+        `;
+        container.appendChild(statsCard);
     },
 
     /**

@@ -1983,6 +1983,131 @@ body {
     --theme-text-shift: rgba(30, 30, 80, 0.1);
 }
 
+/* ===== Fun Fact Row in Walker Cards ===== */
+.fun-fact-row {
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: linear-gradient(90deg, rgba(255, 215, 0, 0.08), rgba(184, 134, 11, 0.08));
+    border-radius: 6px;
+    border-left: 3px solid var(--color-gold-dark);
+    font-size: 0.8rem;
+    color: var(--color-ink-light);
+    font-style: italic;
+    line-height: 1.4;
+}
+
+/* ===== Fun Stats Card ===== */
+.fun-stats-card {
+    background: linear-gradient(135deg,
+        rgba(255, 215, 0, 0.08) 0%,
+        rgba(184, 134, 11, 0.05) 100%);
+    border-radius: 12px;
+    padding: 1rem;
+    border: 1px solid rgba(212, 175, 55, 0.3);
+}
+
+.fun-stats-card h4 {
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    color: var(--color-gold-dark);
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.75rem;
+}
+
+.fun-stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+}
+
+.fun-stat {
+    text-align: center;
+    padding: 0.5rem;
+    background: rgba(255, 255, 255, 0.4);
+    border-radius: 8px;
+}
+
+.fun-stat-value {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--color-ink);
+}
+
+.fun-stat-label {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--color-ink-light);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-top: 0.15rem;
+}
+
+/* ===== Elevation Profile ===== */
+.elevation-profile-section {
+    background: linear-gradient(135deg,
+        rgba(44, 24, 16, 0.08) 0%,
+        rgba(44, 24, 16, 0.03) 100%);
+    border-radius: 10px;
+    border: 1px solid rgba(44, 24, 16, 0.2);
+    overflow: hidden;
+}
+
+.elevation-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.elevation-header h3 {
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    color: var(--color-ink);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin: 0;
+}
+
+.elevation-toggle-icon {
+    font-size: 0.7rem;
+    color: var(--color-ink-light);
+    transition: transform 0.3s ease;
+}
+
+.elevation-profile-section.collapsed .elevation-toggle-icon {
+    transform: rotate(-90deg);
+}
+
+.elevation-body {
+    padding: 0 0.5rem 0.75rem;
+    max-height: 200px;
+    transition: max-height 0.3s ease, padding 0.3s ease;
+}
+
+.elevation-profile-section.collapsed .elevation-body {
+    max-height: 0;
+    padding: 0 0.5rem;
+    overflow: hidden;
+}
+
+.elevation-svg {
+    width: 100%;
+    height: 120px;
+    display: block;
+}
+
+@media (max-width: 600px) {
+    .elevation-svg {
+        height: 100px;
+    }
+}
+
 /* ===== Print Styles ===== */
 @media print {
     .loading-overlay {

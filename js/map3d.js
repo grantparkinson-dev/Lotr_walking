@@ -32,6 +32,40 @@ const Map3D = {
     mapWidth: 2000,
     mapHeight: 1142,
 
+    // Terrain
+    heightmapData: null,
+    heightmapWidth: 512,
+    heightmapHeight: 293,
+    maxTerrainHeight: 120,
+
+    // Terrain regions: mountain ranges and peaks mapped to UV coordinates (0-1)
+    terrainRegions: [
+        // Misty Mountains - vertical band
+        { cx: 0.51, cy: 0.31, rx: 0.03, ry: 0.12, height: 1.0, type: 'ridge' },
+        { cx: 0.51, cy: 0.22, rx: 0.025, ry: 0.06, height: 0.8, type: 'ridge' },
+        { cx: 0.52, cy: 0.42, rx: 0.025, ry: 0.06, height: 0.85, type: 'ridge' },
+        // Ephel Dúath (Mountains of Shadow) - Mordor west wall
+        { cx: 0.655, cy: 0.57, rx: 0.02, ry: 0.10, height: 0.9, type: 'ridge' },
+        // Ered Lithui (Ash Mountains) - Mordor north wall
+        { cx: 0.68, cy: 0.50, rx: 0.06, ry: 0.02, height: 0.75, type: 'ridge' },
+        // White Mountains (Ered Nimrais)
+        { cx: 0.54, cy: 0.58, rx: 0.08, ry: 0.015, height: 0.7, type: 'ridge' },
+        // Mount Doom
+        { cx: 0.706, cy: 0.582, rx: 0.015, ry: 0.015, height: 0.95, type: 'peak' },
+        // Weathertop hill
+        { cx: 0.454, cy: 0.261, rx: 0.012, ry: 0.012, height: 0.25, type: 'peak' },
+        // Shire gentle hills
+        { cx: 0.35, cy: 0.25, rx: 0.04, ry: 0.03, height: 0.1, type: 'hills' },
+        // Emyn Muil
+        { cx: 0.60, cy: 0.47, rx: 0.03, ry: 0.03, height: 0.35, type: 'hills' },
+        // Iron Hills (far east)
+        { cx: 0.80, cy: 0.20, rx: 0.05, ry: 0.04, height: 0.5, type: 'ridge' },
+        // Blue Mountains (far west)
+        { cx: 0.22, cy: 0.25, rx: 0.02, ry: 0.10, height: 0.6, type: 'ridge' },
+        // Cirith Ungol pass area
+        { cx: 0.668, cy: 0.63, rx: 0.015, ry: 0.02, height: 0.85, type: 'peak' },
+    ],
+
     // Animation
     animationId: null,
 
@@ -919,9 +953,10 @@ const Map3D = {
 
         this.currentWalkerPosition = point;
 
-        // Position camera near walker with offset
-        this.camera.position.set(point.x + 200, 400, point.z + 300);
-        this.controls.target.set(point.x, 0, point.z);
+        // Position camera near walker with offset, accounting for terrain height
+        const terrainY = point.y || 0;
+        this.camera.position.set(point.x + 200, terrainY + 400, point.z + 300);
+        this.controls.target.set(point.x, terrainY, point.z);
         this.controls.update();
     },
 
@@ -929,19 +964,22 @@ const Map3D = {
      * Smoothly animate camera to focus on position
      */
     smoothFocusOn(x, z, closeUp = true) {
+        // Account for terrain height at focus point
+        const terrainY = this.getTerrainHeight(x, z);
+
         // Close up view for POI clicks, further out for navigation
         const offsetX = closeUp ? 80 : 150;
         const offsetY = closeUp ? 180 : 300;
         const offsetZ = closeUp ? 120 : 200;
 
-        const targetPos = { x: x + offsetX, y: offsetY, z: z + offsetZ };
+        const targetPos = { x: x + offsetX, y: terrainY + offsetY, z: z + offsetZ };
         const startPos = {
             x: this.camera.position.x,
             y: this.camera.position.y,
             z: this.camera.position.z
         };
         const startTarget = this.controls.target.clone();
-        const endTarget = new THREE.Vector3(x, 0, z);
+        const endTarget = new THREE.Vector3(x, terrainY, z);
 
         let progress = 0;
         const animate = () => {
@@ -1009,7 +1047,7 @@ const Map3D = {
         this.controls.minDistance = 150;
         this.controls.maxDistance = 2000;
         this.controls.minPolarAngle = 0.3;
-        this.controls.maxPolarAngle = Math.PI / 2.2;
+        this.controls.maxPolarAngle = Math.PI / 2.5;
         this.controls.enablePan = true;
         this.controls.zoomSpeed = 1.5;
 
@@ -1064,15 +1102,45 @@ const Map3D = {
     },
 
     /**
-     * Create flat map plane with texture
+     * Create terrain map plane with heightmap displacement
      */
     async createMapPlane() {
+        // Generate the heightmap first
+        this.generateHeightmap();
+
         return new Promise((resolve) => {
             this.textureLoader.load('assets/map.webp', (texture) => {
                 texture.minFilter = THREE.LinearFilter;
                 texture.magFilter = THREE.LinearFilter;
 
-                const geometry = new THREE.PlaneGeometry(this.mapWidth, this.mapHeight);
+                // Subdivide plane for terrain displacement
+                // Mobile uses fewer subdivisions for performance
+                const isMobile = 'ontouchstart' in window;
+                const segsX = isMobile ? 128 : 256;
+                const segsY = isMobile ? 73 : 146;
+
+                const geometry = new THREE.PlaneGeometry(this.mapWidth, this.mapHeight, segsX, segsY);
+                const positions = geometry.attributes.position;
+
+                // Displace vertices along Z (which becomes Y after rotation)
+                // PlaneGeometry lies in XY plane, Z is the "up" before rotation
+                for (let i = 0; i < positions.count; i++) {
+                    const x = positions.getX(i);
+                    const y = positions.getY(i);
+                    // Convert local plane coords to UV (0-1)
+                    const u = (x / this.mapWidth) + 0.5;
+                    const v = (-y / this.mapHeight) + 0.5; // Y is flipped in plane space
+                    // Sample heightmap
+                    const px = u * (this.heightmapWidth - 1);
+                    const py = v * (this.heightmapHeight - 1);
+                    const hx = Math.max(0, Math.min(this.heightmapWidth - 1, Math.round(px)));
+                    const hy = Math.max(0, Math.min(this.heightmapHeight - 1, Math.round(py)));
+                    const h = this.heightmapData[hy * this.heightmapWidth + hx];
+                    positions.setZ(i, h * this.maxTerrainHeight);
+                }
+
+                geometry.computeVertexNormals();
+
                 const material = new THREE.MeshStandardMaterial({
                     map: texture,
                     roughness: 0.9,
@@ -1100,17 +1168,136 @@ const Map3D = {
     },
 
     /**
+     * Generate a heightmap using Canvas2D with Gaussian blobs for mountain ranges
+     */
+    generateHeightmap() {
+        const w = this.heightmapWidth;
+        const h = this.heightmapHeight;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        // Start with black (zero height)
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, w, h);
+
+        // Paint each terrain region as a radial gradient blob
+        this.terrainRegions.forEach(region => {
+            const cx = region.cx * w;
+            const cy = region.cy * h;
+            const rx = region.rx * w;
+            const ry = region.ry * h;
+            const radius = Math.max(rx, ry);
+            const intensity = Math.round(region.height * 255);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(rx / radius, ry / radius);
+
+            const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+            gradient.addColorStop(0, `rgba(${intensity}, ${intensity}, ${intensity}, 1)`);
+            gradient.addColorStop(0.5, `rgba(${intensity}, ${intensity}, ${intensity}, 0.6)`);
+            gradient.addColorStop(1, `rgba(${intensity}, ${intensity}, ${intensity}, 0)`);
+
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = gradient;
+            ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+            ctx.restore();
+        });
+
+        // Box blur for smoothing (3 passes)
+        const imageData = ctx.getImageData(0, 0, w, h);
+        const src = imageData.data;
+
+        for (let pass = 0; pass < 3; pass++) {
+            const tmp = new Uint8ClampedArray(src);
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    const i = (y * w + x) * 4;
+                    const sum =
+                        tmp[((y - 1) * w + x) * 4] +
+                        tmp[((y + 1) * w + x) * 4] +
+                        tmp[(y * w + x - 1) * 4] +
+                        tmp[(y * w + x + 1) * 4] +
+                        tmp[i];
+                    src[i] = src[i + 1] = src[i + 2] = Math.round(sum / 5);
+                }
+            }
+        }
+
+        // Extract single-channel height data (0-255)
+        this.heightmapData = new Float32Array(w * h);
+        for (let i = 0; i < w * h; i++) {
+            // Clamp to 255 max since lighter blending can exceed
+            this.heightmapData[i] = Math.min(src[i * 4], 255) / 255;
+        }
+    },
+
+    /**
+     * Get terrain height at a world position using bilinear interpolation
+     * @param {number} worldX - X position in world space
+     * @param {number} worldZ - Z position in world space
+     * @returns {number} Height in world units (0 to maxTerrainHeight)
+     */
+    getTerrainHeight(worldX, worldZ) {
+        if (!this.heightmapData) return 0;
+
+        // Convert world coords to UV (0-1)
+        const u = (worldX / this.mapWidth) + 0.5;
+        const v = (worldZ / this.mapHeight) + 0.5;
+
+        // Convert to heightmap pixel coords
+        const w = this.heightmapWidth;
+        const h = this.heightmapHeight;
+        const px = u * (w - 1);
+        const py = v * (h - 1);
+
+        // Clamp
+        const x0 = Math.max(0, Math.min(w - 2, Math.floor(px)));
+        const y0 = Math.max(0, Math.min(h - 2, Math.floor(py)));
+        const x1 = x0 + 1;
+        const y1 = y0 + 1;
+        const fx = px - x0;
+        const fy = py - y0;
+
+        // Bilinear interpolation
+        const h00 = this.heightmapData[y0 * w + x0];
+        const h10 = this.heightmapData[y0 * w + x1];
+        const h01 = this.heightmapData[y1 * w + x0];
+        const h11 = this.heightmapData[y1 * w + x1];
+
+        const hTop = h00 + (h10 - h00) * fx;
+        const hBot = h01 + (h11 - h01) * fx;
+        const height = hTop + (hBot - hTop) * fy;
+
+        return height * this.maxTerrainHeight;
+    },
+
+    /**
      * Create the journey path
      */
     createJourneyPath() {
-        const points = JourneyRoute.waypoints.map(wp => {
+        // Create a rough curve from waypoints first
+        const waypointPoints = JourneyRoute.waypoints.map(wp => {
             const pos = this.mapToWorld(wp.x, wp.y);
-            return new THREE.Vector3(pos.x, 3, pos.z);
+            return new THREE.Vector3(pos.x, 0, pos.z);
         });
+        const roughCurve = new THREE.CatmullRomCurve3(waypointPoints);
 
-        const curve = new THREE.CatmullRomCurve3(points);
+        // Sample 500 points along the route and set Y to terrain height + offset
+        const terrainPoints = [];
+        const numSamples = 500;
+        for (let i = 0; i <= numSamples; i++) {
+            const t = i / numSamples;
+            const p = roughCurve.getPointAt(t);
+            const terrainY = this.getTerrainHeight(p.x, p.z);
+            terrainPoints.push(new THREE.Vector3(p.x, terrainY + 3, p.z));
+        }
 
-        const tubeGeometry = new THREE.TubeGeometry(curve, 200, 1.5, 8, false);
+        const curve = new THREE.CatmullRomCurve3(terrainPoints);
+
+        const tubeGeometry = new THREE.TubeGeometry(curve, 400, 1.5, 8, false);
         const tubeMaterial = new THREE.MeshStandardMaterial({
             color: 0xffd700,
             emissive: 0xffa500,
@@ -1307,6 +1494,7 @@ const Map3D = {
         const pos = this.mapToWorld(xPercent, yPercent);
         const imageUrl = this.getPoiImageUrl(name, type);
         const size = this.getPoiSize(name, type);
+        const terrainY = this.getTerrainHeight(pos.x, pos.z);
 
         const texture = await this.loadTexture(imageUrl);
 
@@ -1321,10 +1509,11 @@ const Map3D = {
             material = this.createFallbackMaterial(name, type);
         }
 
+        const spriteBaseY = terrainY + size.h / 2 + 3;
         const sprite = new THREE.Sprite(material);
-        sprite.position.set(pos.x, size.h / 2 + 3, pos.z);
+        sprite.position.set(pos.x, spriteBaseY, pos.z);
         sprite.scale.set(size.w, size.h, 1);
-        sprite.userData = { name, type, baseY: size.h / 2 + 3 };
+        sprite.userData = { name, type, baseY: spriteBaseY };
 
         this.poiObjects.push(sprite);
         this.scene.add(sprite);
@@ -1339,12 +1528,12 @@ const Map3D = {
             strokeWidth: 5,
             shadowBlur: 8
         });
-        label.position.set(pos.x, size.h + 25, pos.z);
+        label.position.set(pos.x, terrainY + size.h + 25, pos.z);
         label.userData.parentName = name;
         this.poiObjects.push(label);
         this.scene.add(label);
 
-        this.addGroundMarker(pos.x, pos.z, name, type);
+        this.addGroundMarker(pos.x, pos.z, name, type, terrainY);
     },
 
     /**
@@ -1397,7 +1586,7 @@ const Map3D = {
     /**
      * Add a ground marker
      */
-    addGroundMarker(x, z, name, type) {
+    addGroundMarker(x, z, name, type, terrainY) {
         const colors = {
             mountain: 0x5c5c5c,
             city: 0xffd700,
@@ -1406,6 +1595,7 @@ const Map3D = {
             waypoint: 0xffd700
         };
         const color = colors[type] || 0xffd700;
+        const groundY = (terrainY || 0) + 1;
 
         const ringGeometry = new THREE.RingGeometry(5, 8, 32);
         const ringMaterial = new THREE.MeshBasicMaterial({
@@ -1416,7 +1606,7 @@ const Map3D = {
         });
         const ring = new THREE.Mesh(ringGeometry, ringMaterial);
         ring.rotation.x = -Math.PI / 2;
-        ring.position.set(x, 1, z);
+        ring.position.set(x, groundY, z);
         ring.userData = { name, type, isGroundMarker: true };
         this.poiObjects.push(ring);
         this.scene.add(ring);
@@ -1720,9 +1910,10 @@ const Map3D = {
                 material = new THREE.SpriteMaterial({ map: texture, transparent: true });
             }
 
+            // Walker Y comes from the terrain-following pathCurve
+            const walkerY = point.y;
             const sprite = new THREE.Sprite(material);
-            sprite.position.copy(point);
-            sprite.position.y = 25;
+            sprite.position.set(point.x, walkerY + 22, point.z);
             sprite.scale.set(30, 30, 1);
 
             // Store walker data for tooltip
@@ -1754,8 +1945,7 @@ const Map3D = {
                 strokeWidth: 5,
                 shadowBlur: 8
             });
-            label.position.copy(point);
-            label.position.y = 58;
+            label.position.set(point.x, walkerY + 55, point.z);
             this.walkerObjects.push(label);
             this.scene.add(label);
 
@@ -1769,7 +1959,7 @@ const Map3D = {
             });
             const ring = new THREE.Mesh(ringGeometry, ringMaterial);
             ring.rotation.x = -Math.PI / 2;
-            ring.position.set(point.x, 2, point.z);
+            ring.position.set(point.x, walkerY - 1, point.z);
 
             this.walkerObjects.push(ring);
             this.scene.add(ring);
