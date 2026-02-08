@@ -18,6 +18,10 @@ const Map3D = {
     poiObjects: [],
     walkerObjects: [],
 
+    // Placed 3D assets (from map builder)
+    placedAssetGroups: [],
+    animatedAssets: [],
+
     // Loaded textures cache
     textureCache: {},
     textureLoader: null,
@@ -112,12 +116,7 @@ const Map3D = {
         'Argonath': 'assets/pois/argnoath-removebg-preview.png',
         'Cirith Ungol': 'assets/pois/Cirith_Ungol-removebg-preview.png',
         'Barad-dûr': 'assets/pois/barad-dur.png',
-        '_mountain': 'assets/pois/mountain.png',
-        '_city': 'assets/pois/city.png',
-        '_forest': 'assets/pois/forest.png',
-        '_water': 'assets/pois/water.png',
-        '_waypoint': 'assets/pois/waypoint.png',
-        '_default': 'assets/pois/default.png'
+        '_default': null
     },
 
     // Small billboard sizes
@@ -137,11 +136,6 @@ const Map3D = {
         'Argonath': { w: 30, h: 40 },
         'Cirith Ungol': { w: 24, h: 30 },
         'Barad-dûr': { w: 22, h: 50 },
-        '_mountain': { w: 24, h: 28 },
-        '_city': { w: 22, h: 24 },
-        '_forest': { w: 22, h: 22 },
-        '_water': { w: 18, h: 16 },
-        '_waypoint': { w: 12, h: 12 },
         '_default': { w: 16, h: 16 }
     },
 
@@ -172,9 +166,8 @@ const Map3D = {
         await this.createMapPlane();
         this.createJourneyPath();
         await this.createPOIs();
-        this.createWaterPlane();
-        this.createCloudShadows();
-        this.setupWeatherSystems();
+        if (typeof AssetFactory !== 'undefined') this.loadPlacedAssets();
+        // Weather effects removed
 
         // Position camera near walker if data provided
         if (initialWalkerData && initialWalkerData.length > 0) {
@@ -966,15 +959,12 @@ const Map3D = {
      * Smoothly animate camera to focus on position
      */
     smoothFocusOn(x, z, closeUp = true) {
-        // Account for terrain height at focus point
-        const terrainY = this.getTerrainHeight(x, z);
-
         // Close up view for POI clicks, further out for navigation
         const offsetX = closeUp ? 80 : 150;
         const offsetY = closeUp ? 180 : 300;
         const offsetZ = closeUp ? 120 : 200;
 
-        const targetPos = { x: x + offsetX, y: terrainY + offsetY, z: z + offsetZ };
+        const targetPos = { x: x + offsetX, y: offsetY, z: z + offsetZ };
         const startPos = {
             x: this.camera.position.x,
             y: this.camera.position.y,
@@ -1097,57 +1087,26 @@ const Map3D = {
         fillLight.position.set(-500, 300, -500);
         this.scene.add(fillLight);
 
-        // Lightning light (hidden by default)
-        this.lightningLight = new THREE.PointLight(0xffffff, 0, 3000);
-        this.lightningLight.position.set(0, 800, 0);
-        this.scene.add(this.lightningLight);
     },
 
     /**
      * Create terrain map plane with heightmap displacement
      */
     async createMapPlane() {
-        // Generate the heightmap first
-        this.generateHeightmap();
 
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             this.textureLoader.load('assets/map.webp', (texture) => {
+                console.log('[Map3D] Map texture loaded:', texture.image.width, 'x', texture.image.height);
                 texture.minFilter = THREE.LinearFilter;
                 texture.magFilter = THREE.LinearFilter;
 
-                // Subdivide plane for terrain displacement
-                // Mobile uses fewer subdivisions for performance
-                const isMobile = 'ontouchstart' in window;
-                const segsX = isMobile ? 128 : 256;
-                const segsY = isMobile ? 73 : 146;
-
-                const geometry = new THREE.PlaneGeometry(this.mapWidth, this.mapHeight, segsX, segsY);
-                const positions = geometry.attributes.position;
-
-                // Displace vertices along Z (which becomes Y after rotation)
-                // PlaneGeometry lies in XY plane, Z is the "up" before rotation
-                for (let i = 0; i < positions.count; i++) {
-                    const x = positions.getX(i);
-                    const y = positions.getY(i);
-                    // Convert local plane coords to UV (0-1)
-                    const u = (x / this.mapWidth) + 0.5;
-                    const v = (-y / this.mapHeight) + 0.5; // Y is flipped in plane space
-                    // Sample heightmap
-                    const px = u * (this.heightmapWidth - 1);
-                    const py = v * (this.heightmapHeight - 1);
-                    const hx = Math.max(0, Math.min(this.heightmapWidth - 1, Math.round(px)));
-                    const hy = Math.max(0, Math.min(this.heightmapHeight - 1, Math.round(py)));
-                    const h = this.heightmapData[hy * this.heightmapWidth + hx];
-                    positions.setZ(i, h * this.maxTerrainHeight);
-                }
-
-                geometry.computeVertexNormals();
+                const geometry = new THREE.PlaneGeometry(this.mapWidth, this.mapHeight);
 
                 const material = new THREE.MeshStandardMaterial({
                     map: texture,
                     roughness: 0.9,
                     metalness: 0.1,
-                    side: THREE.FrontSide
+                    side: THREE.DoubleSide
                 });
 
                 this.mapPlane = new THREE.Mesh(geometry, material);
@@ -1156,6 +1115,11 @@ const Map3D = {
                 this.scene.add(this.mapPlane);
 
                 resolve();
+            },
+            undefined,
+            (err) => {
+                console.error('Failed to load map texture:', err);
+                reject(new Error('Failed to load map.webp'));
             });
         });
     },
@@ -1285,19 +1249,7 @@ const Map3D = {
             const pos = this.mapToWorld(wp.x, wp.y);
             return new THREE.Vector3(pos.x, 0, pos.z);
         });
-        const roughCurve = new THREE.CatmullRomCurve3(waypointPoints);
-
-        // Sample 500 points along the route and set Y to terrain height + offset
-        const terrainPoints = [];
-        const numSamples = 500;
-        for (let i = 0; i <= numSamples; i++) {
-            const t = i / numSamples;
-            const p = roughCurve.getPointAt(t);
-            const terrainY = this.getTerrainHeight(p.x, p.z);
-            terrainPoints.push(new THREE.Vector3(p.x, terrainY + 3, p.z));
-        }
-
-        const curve = new THREE.CatmullRomCurve3(terrainPoints);
+        const curve = new THREE.CatmullRomCurve3(waypointPoints);
 
         const tubeGeometry = new THREE.TubeGeometry(curve, 400, 1.5, 8, false);
         const tubeMaterial = new THREE.MeshStandardMaterial({
@@ -1319,6 +1271,10 @@ const Map3D = {
      */
     loadTexture(url) {
         return new Promise((resolve) => {
+            if (!url) {
+                resolve(null);
+                return;
+            }
             if (this.textureCache[url]) {
                 resolve(this.textureCache[url]);
                 return;
@@ -1490,14 +1446,54 @@ const Map3D = {
     },
 
     /**
+     * Load and render placed 3D assets from MapAssets data
+     */
+    loadPlacedAssets() {
+        if (typeof MapAssets === 'undefined' || !MapAssets.assets) return;
+
+        MapAssets.assets.forEach(asset => {
+            try {
+                const result = AssetFactory.create(asset.type, asset.variant, asset.params || {});
+                if (!result || !result.group) return;
+
+                const pos = this.mapToWorld(asset.x, asset.y);
+                result.group.position.set(pos.x, 0, pos.z);
+
+                if (asset.scale) {
+                    result.group.scale.set(
+                        asset.scale.x || 1,
+                        asset.scale.y || 1,
+                        asset.scale.z || 1
+                    );
+                }
+                if (asset.rotation) {
+                    result.group.rotation.y = asset.rotation;
+                }
+
+                this.scene.add(result.group);
+                this.placedAssetGroups.push(result.group);
+
+                if (result.animationData && asset.animation && asset.animation.enabled) {
+                    this.animatedAssets.push({
+                        animationData: result.animationData,
+                        group: result.group
+                    });
+                }
+            } catch (e) {
+                console.warn('[Map3D] Failed to load asset:', asset.id, e);
+            }
+        });
+
+        console.log('[Map3D] Loaded', this.placedAssetGroups.length, 'placed assets');
+    },
+
+    /**
      * Create a billboard sprite for a POI
      */
     async createBillboard(xPercent, yPercent, name, type) {
         const pos = this.mapToWorld(xPercent, yPercent);
         const imageUrl = this.getPoiImageUrl(name, type);
         const size = this.getPoiSize(name, type);
-        const terrainY = this.getTerrainHeight(pos.x, pos.z);
-
         const texture = await this.loadTexture(imageUrl);
 
         let material;
@@ -1511,7 +1507,7 @@ const Map3D = {
             material = this.createFallbackMaterial(name, type);
         }
 
-        const spriteBaseY = terrainY + size.h / 2 + 3;
+        const spriteBaseY = size.h / 2 + 3;
         const sprite = new THREE.Sprite(material);
         sprite.position.set(pos.x, spriteBaseY, pos.z);
         sprite.scale.set(size.w, size.h, 1);
@@ -1530,12 +1526,12 @@ const Map3D = {
             strokeWidth: 5,
             shadowBlur: 8
         });
-        label.position.set(pos.x, terrainY + size.h + 25, pos.z);
+        label.position.set(pos.x, size.h + 25, pos.z);
         label.userData.parentName = name;
         this.poiObjects.push(label);
         this.scene.add(label);
 
-        this.addGroundMarker(pos.x, pos.z, name, type, terrainY);
+        this.addGroundMarker(pos.x, pos.z, name, type, 0);
     },
 
     /**
@@ -1927,37 +1923,13 @@ const Map3D = {
             }
         });
 
-        // Water wave animation
-        if (this.waterPlane && this.waterGeometry && this.waterOriginalPositions) {
-            const isMobile = 'ontouchstart' in window;
-            const dist = this.camera.position.distanceTo(this.waterPlane.position);
-            // Skip vertex displacement on mobile or when camera is far
-            if (!isMobile && dist < 1500) {
-                const positions = this.waterGeometry.attributes.position;
-                for (let i = 0; i < positions.count; i++) {
-                    const origX = this.waterOriginalPositions[i * 3];
-                    const origY = this.waterOriginalPositions[i * 3 + 1];
-                    const z = Math.sin(origX * 0.05 + time * 1.5) * 1.5 +
-                              Math.cos(origY * 0.04 + time * 1.2) * 1.0;
-                    positions.setZ(i, z);
-                }
-                positions.needsUpdate = true;
-                this.waterGeometry.computeVertexNormals();
-            }
+        // Update placed asset animations (smoke, fog, water, etc.)
+        if (typeof AssetFactory !== 'undefined' && this.animatedAssets.length > 0) {
+            this.animatedAssets.forEach(item => {
+                AssetFactory.updateAnimations(item.animationData, item.group, time);
+            });
         }
 
-        // Cloud shadow drift animation
-        if (this.cloudShadowTexture) {
-            this.cloudShadowTexture.offset.x += 0.00008;
-            this.cloudShadowTexture.offset.y += 0.00004;
-        }
-
-        // Random lightning during rain
-        if (this.currentWeather === 'rain' && Math.random() < 0.002) {
-            this.triggerLightning();
-        }
-
-        this.updateParticles();
     },
 
     /**

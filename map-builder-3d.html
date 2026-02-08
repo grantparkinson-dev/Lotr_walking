@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Middle-earth Map Builder</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #1a1a2e; color: #eee; min-height: 100vh; overflow: hidden; }
+        .container { display: flex; height: 100vh; }
+        .viewport { flex: 1; position: relative; overflow: hidden; background: #0d0d1a; }
+        .viewport canvas { display: block; }
+        .mode-indicator { position: absolute; top: 10px; right: 10px; background: rgba(255,215,0,0.9); color: #000; padding: 8px 15px; border-radius: 4px; font-weight: bold; font-size: 0.85rem; z-index: 10; pointer-events: none; }
+        .mode-indicator.place { background: rgba(74,222,128,0.9); }
+        .mode-indicator.delete { background: rgba(220,38,38,0.9); color: #fff; }
+        .coords-overlay { position: absolute; bottom: 10px; left: 10px; background: rgba(0,0,0,0.7); padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; color: #aaa; font-family: monospace; z-index: 10; pointer-events: none; }
+        .sidebar { width: 380px; background: #16213e; display: flex; flex-direction: column; border-left: 1px solid #333; overflow: hidden; }
+        .sidebar-scroll { flex: 1; overflow-y: auto; padding: 20px; }
+        h1 { font-size: 1.3rem; margin-bottom: 15px; color: #ffd700; }
+        h2 { font-size: 0.9rem; margin: 15px 0 8px; color: #aaa; text-transform: uppercase; letter-spacing: 1px; }
+        .toolbar { display: flex; gap: 6px; margin-bottom: 15px; }
+        .tool-btn { flex: 1; padding: 8px 6px; border: 1px solid #444; background: #1a1a2e; color: #ccc; border-radius: 4px; cursor: pointer; font-size: 0.8rem; text-align: center; transition: all 0.15s; }
+        .tool-btn:hover { background: #2a2a4e; }
+        .tool-btn.active { background: #ffd700; color: #000; border-color: #ffd700; font-weight: bold; }
+        .tool-btn.active.delete-mode { background: #dc2626; border-color: #dc2626; color: #fff; }
+        .instructions { background: #0d0d1a; padding: 12px; border-radius: 8px; margin-bottom: 15px; font-size: 0.8rem; line-height: 1.4; color: #aaa; }
+        .instructions strong { color: #ffd700; }
+        .instructions kbd { background: #333; padding: 1px 5px; border-radius: 3px; font-size: 0.75rem; border: 1px solid #555; }
+        .accordion-section { margin-bottom: 4px; }
+        .accordion-header { background: #0d0d1a; padding: 8px 12px; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: #ddd; transition: background 0.15s; user-select: none; }
+        .accordion-header:hover { background: #1a1a30; }
+        .accordion-header .arrow { transition: transform 0.2s; font-size: 0.7rem; color: #888; }
+        .accordion-header.open .arrow { transform: rotate(90deg); }
+        .accordion-body { display: none; padding: 8px 4px; }
+        .accordion-body.open { display: block; }
+        .variant-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+        .variant-btn { padding: 5px 9px; border: 1px solid #444; background: #1a1a2e; color: #ccc; border-radius: 3px; cursor: pointer; font-size: 0.75rem; transition: all 0.15s; }
+        .variant-btn:hover { background: #2a2a4e; border-color: #ffd700; }
+        .variant-btn.selected { background: #ffd700; color: #000; border-color: #ffd700; font-weight: bold; }
+        .properties-panel { background: #0d0d1a; padding: 12px; border-radius: 8px; margin-bottom: 15px; display: none; }
+        .properties-panel.visible { display: block; }
+        .properties-panel h3 { color: #ffd700; font-size: 0.85rem; margin-bottom: 10px; }
+        .prop-row { display: flex; align-items: center; margin-bottom: 8px; gap: 8px; }
+        .prop-row label { width: 70px; font-size: 0.75rem; color: #aaa; flex-shrink: 0; }
+        .prop-row input[type="number"] { flex: 1; background: #1a1a2e; border: 1px solid #444; color: #eee; padding: 4px 6px; border-radius: 3px; font-size: 0.8rem; font-family: monospace; }
+        .prop-row input[type="range"] { flex: 1; accent-color: #ffd700; }
+        .prop-row .range-val { width: 40px; text-align: right; font-size: 0.75rem; color: #888; font-family: monospace; }
+        .prop-apply-btn { width: 100%; padding: 7px; background: #4ade80; border: none; color: #000; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.8rem; margin-top: 6px; }
+        .prop-apply-btn:hover { background: #22c55e; }
+        .asset-list { max-height: 200px; overflow-y: auto; }
+        .asset-item { background: #0d0d1a; padding: 7px 10px; border-radius: 4px; margin-bottom: 4px; font-size: 0.8rem; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: background 0.15s; }
+        .asset-item:hover { background: #1a1a30; }
+        .asset-item.selected { border: 1px solid #ffd700; background: #1a1a30; }
+        .asset-item .asset-info { flex: 1; overflow: hidden; }
+        .asset-item .asset-name { color: #ffd700; font-weight: bold; font-size: 0.78rem; }
+        .asset-item .asset-coords { color: #888; font-family: monospace; font-size: 0.68rem; }
+        .asset-item .asset-delete { background: #dc2626; border: none; color: white; padding: 2px 6px; border-radius: 3px; cursor: pointer; font-size: 0.7rem; flex-shrink: 0; margin-left: 6px; }
+        .asset-item .asset-delete:hover { background: #b91c1c; }
+        .btn-row { display: flex; gap: 8px; margin-top: 15px; }
+        .export-btn { flex: 1; padding: 10px; background: #4ade80; border: none; color: #000; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85rem; }
+        .export-btn:hover { background: #22c55e; }
+        .import-btn { flex: 1; padding: 10px; background: #3b82f6; border: none; color: #fff; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85rem; }
+        .import-btn:hover { background: #2563eb; }
+        .clear-btn { padding: 10px 15px; background: #dc2626; border: none; color: #fff; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85rem; }
+        .clear-btn:hover { background: #b91c1c; }
+        #importFile { display: none; }
+        #output { background: #000; padding: 10px; border-radius: 4px; font-family: monospace; font-size: 0.65rem; max-height: 150px; overflow-y: auto; white-space: pre-wrap; display: none; margin-top: 10px; color: #4ade80; }
+        .sidebar-scroll::-webkit-scrollbar, .asset-list::-webkit-scrollbar, #output::-webkit-scrollbar { width: 6px; }
+        .sidebar-scroll::-webkit-scrollbar-track, .asset-list::-webkit-scrollbar-track, #output::-webkit-scrollbar-track { background: transparent; }
+        .sidebar-scroll::-webkit-scrollbar-thumb, .asset-list::-webkit-scrollbar-thumb, #output::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="viewport" id="viewport">
+            <div class="mode-indicator" id="modeIndicator">Select Mode</div>
+            <div class="coords-overlay" id="coordsOverlay">X: ---, Y: ---</div>
+        </div>
+        <div class="sidebar">
+            <div class="sidebar-scroll">
+                <h1>3D Map Builder</h1>
+                <div class="instructions">
+                    <strong>Orbit:</strong> Left-drag | <strong>Zoom:</strong> Scroll | <strong>Pan:</strong> Right-drag<br>
+                    <kbd>1</kbd> Select <kbd>2</kbd> Place <kbd>3</kbd> Delete <kbd>Ctrl+Z</kbd> Undo <kbd>Del</kbd> Remove selected
+                </div>
+                <h2>Mode</h2>
+                <div class="toolbar">
+                    <button class="tool-btn active" id="toolSelect" onclick="MapBuilder.setMode('select')">Select</button>
+                    <button class="tool-btn" id="toolPlace" onclick="MapBuilder.setMode('place')">Place</button>
+                    <button class="tool-btn" id="toolDelete" onclick="MapBuilder.setMode('delete')">Delete</button>
+                    <button class="tool-btn" id="toolUndo" onclick="MapBuilder.undo()">Undo</button>
+                </div>
+                <h2>Asset Library</h2>
+                <div class="accordion-section" data-type="mountain">
+                    <div class="accordion-header" onclick="MapBuilder.toggleAccordion(this)">Mountain <span class="arrow">&#9654;</span></div>
+                    <div class="accordion-body"><div class="variant-grid">
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('mountain','regular')">Regular</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('mountain','snow_capped')">Snow Capped</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('mountain','mordor_dark')">Mordor Dark</button>
+                    </div></div>
+                </div>
+                <div class="accordion-section" data-type="volcano">
+                    <div class="accordion-header" onclick="MapBuilder.toggleAccordion(this)">Volcano <span class="arrow">&#9654;</span></div>
+                    <div class="accordion-body"><div class="variant-grid">
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('volcano','active')">Active</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('volcano','dormant')">Dormant</button>
+                    </div></div>
+                </div>
+                <div class="accordion-section" data-type="lake">
+                    <div class="accordion-header" onclick="MapBuilder.toggleAccordion(this)">Lake <span class="arrow">&#9654;</span></div>
+                    <div class="accordion-body"><div class="variant-grid">
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('lake','small')">Small</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('lake','large')">Large</button>
+                    </div></div>
+                </div>
+                <div class="accordion-section" data-type="river">
+                    <div class="accordion-header" onclick="MapBuilder.toggleAccordion(this)">River <span class="arrow">&#9654;</span></div>
+                    <div class="accordion-body"><div class="variant-grid">
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('river','narrow')">Narrow</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('river','wide')">Wide</button>
+                    </div></div>
+                </div>
+                <div class="accordion-section" data-type="tree">
+                    <div class="accordion-header" onclick="MapBuilder.toggleAccordion(this)">Tree <span class="arrow">&#9654;</span></div>
+                    <div class="accordion-body"><div class="variant-grid">
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('tree','deciduous')">Deciduous</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('tree','pine')">Pine</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('tree','mallorn')">Mallorn</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('tree','dead')">Dead</button>
+                    </div></div>
+                </div>
+                <div class="accordion-section" data-type="forest">
+                    <div class="accordion-header" onclick="MapBuilder.toggleAccordion(this)">Forest <span class="arrow">&#9654;</span></div>
+                    <div class="accordion-body"><div class="variant-grid">
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('forest','cluster')">Cluster</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('forest','dense')">Dense</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('forest','sparse')">Sparse</button>
+                    </div></div>
+                </div>
+                <div class="accordion-section" data-type="fog">
+                    <div class="accordion-header" onclick="MapBuilder.toggleAccordion(this)">Fog <span class="arrow">&#9654;</span></div>
+                    <div class="accordion-body"><div class="variant-grid">
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('fog','regional')">Regional</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('fog','ground')">Ground</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('fog','thick')">Thick</button>
+                    </div></div>
+                </div>
+                <div class="accordion-section" data-type="smoke">
+                    <div class="accordion-header" onclick="MapBuilder.toggleAccordion(this)">Smoke <span class="arrow">&#9654;</span></div>
+                    <div class="accordion-body"><div class="variant-grid">
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('smoke','campfire')">Campfire</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('smoke','chimney')">Chimney</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('smoke','volcanic')">Volcanic</button>
+                    </div></div>
+                </div>
+                <div class="accordion-section" data-type="npc">
+                    <div class="accordion-header" onclick="MapBuilder.toggleAccordion(this)">NPC <span class="arrow">&#9654;</span></div>
+                    <div class="accordion-body"><div class="variant-grid">
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('npc','hobbit')">Hobbit</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('npc','elf')">Elf</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('npc','dwarf')">Dwarf</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('npc','wizard')">Wizard</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('npc','ranger')">Ranger</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('npc','orc')">Orc</button>
+                    </div></div>
+                </div>
+                <div class="accordion-section" data-type="building">
+                    <div class="accordion-header" onclick="MapBuilder.toggleAccordion(this)">Building <span class="arrow">&#9654;</span></div>
+                    <div class="accordion-body"><div class="variant-grid">
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('building','white_city')">White City</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('building','dark_tower')">Dark Tower</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('building','hobbit_hole')">Hobbit Hole</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('building','elven_hall')">Elven Hall</button>
+                        <button class="variant-btn" onclick="MapBuilder.selectAssetType('building','fortress')">Fortress</button>
+                    </div></div>
+                </div>
+                <div class="properties-panel" id="propertiesPanel">
+                    <h3 id="propTitle">Properties</h3>
+                    <div class="prop-row"><label>X (%)</label><input type="number" id="propX" step="0.1" min="0" max="100"></div>
+                    <div class="prop-row"><label>Y (%)</label><input type="number" id="propY" step="0.1" min="0" max="100"></div>
+                    <div class="prop-row"><label>Scale X</label><input type="range" id="propScaleX" min="0.1" max="5.0" step="0.1" value="1.0"><span class="range-val" id="propScaleXVal">1.0</span></div>
+                    <div class="prop-row"><label>Scale Y</label><input type="range" id="propScaleY" min="0.1" max="5.0" step="0.1" value="1.0"><span class="range-val" id="propScaleYVal">1.0</span></div>
+                    <div class="prop-row"><label>Scale Z</label><input type="range" id="propScaleZ" min="0.1" max="5.0" step="0.1" value="1.0"><span class="range-val" id="propScaleZVal">1.0</span></div>
+                    <div class="prop-row"><label>Rotation</label><input type="range" id="propRotation" min="0" max="360" step="1" value="0"><span class="range-val" id="propRotationVal">0</span></div>
+                    <div id="typeSpecificParams"></div>
+                    <button class="prop-apply-btn" onclick="MapBuilder.updateProperties()">Apply</button>
+                </div>
+                <h2>Placed Assets (<span id="assetCount">0</span>)</h2>
+                <div class="asset-list" id="assetList"></div>
+                <div class="btn-row">
+                    <button class="export-btn" onclick="MapBuilder.exportJSON()">Export JSON</button>
+                    <button class="import-btn" onclick="document.getElementById('importFile').click()">Import</button>
+                    <button class="clear-btn" onclick="MapBuilder.clearAll()">Clear All</button>
+                </div>
+                <input type="file" id="importFile" accept=".json" onchange="MapBuilder.handleImportFile(event)">
+                <pre id="output"></pre>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="data/route.js"></script>
+    <script src="js/map3d-builder.js"></script>
+</body>
+</html>

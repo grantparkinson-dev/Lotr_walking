@@ -443,10 +443,7 @@ const App = {
                 weatherBtns.forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
 
-                // Apply weather to 3D map
-                if (this.is3DMode && this.map3dInitialized && typeof Map3D !== 'undefined') {
-                    Map3D.setWeather(weather);
-                }
+                // Weather effects removed from 3D map
             });
         });
     },
@@ -996,38 +993,6 @@ const App = {
                 body.classList.add('theme-night');
             }
 
-            // Adjust 3D scene lighting if initialized
-            if (this.map3dInitialized && typeof Map3D !== 'undefined' && Map3D.currentWeather === 'clear') {
-                if (hour >= 5 && hour < 8) {
-                    // Dawn - warm orange light
-                    Map3D.scene.background = new THREE.Color(0x2a1a10);
-                    if (Map3D.sunLight) {
-                        Map3D.sunLight.color.set(0xffa050);
-                        Map3D.sunLight.intensity = 0.6;
-                    }
-                } else if (hour >= 17 && hour < 20) {
-                    // Dusk - red/purple
-                    Map3D.scene.background = new THREE.Color(0x1a1020);
-                    if (Map3D.sunLight) {
-                        Map3D.sunLight.color.set(0xff6040);
-                        Map3D.sunLight.intensity = 0.5;
-                    }
-                } else if (hour >= 20 || hour < 5) {
-                    // Night - dark blue
-                    Map3D.scene.background = new THREE.Color(0x0a0a18);
-                    if (Map3D.sunLight) {
-                        Map3D.sunLight.color.set(0x4466aa);
-                        Map3D.sunLight.intensity = 0.3;
-                    }
-                } else {
-                    // Day - default
-                    Map3D.scene.background = new THREE.Color(0x1a1209);
-                    if (Map3D.sunLight) {
-                        Map3D.sunLight.color.set(0xffd7a0);
-                        Map3D.sunLight.intensity = 0.8;
-                    }
-                }
-            }
         };
 
         applyTheme();
