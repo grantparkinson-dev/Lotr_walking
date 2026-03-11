@@ -82,6 +82,10 @@
                 </div>
                 <!-- 3D Map Container (hidden by default) -->
                 <div class="map3d-container" id="map3dContainer" style="display: none;"></div>
+                <!-- Swipe POI label (3D mode) -->
+                <div class="swipe-poi-label" id="swipePoiLabel"></div>
+                <!-- Tour mode indicator -->
+                <div class="tour-indicator" id="tourIndicator">Touring... (tap to stop)</div>
                 <!-- 3D Navigation Controls (shown in 3D mode) -->
                 <div class="map3d-nav-controls" id="map3dNavControls" style="display: none;">
                     <div class="nav-section">
@@ -106,13 +110,32 @@
                     </div>
                     <div class="nav-section">
                         <button class="nav-btn nav-btn-wide" id="resetView3D" title="Reset View">Reset View</button>
+                        <button class="nav-btn nav-btn-wide nav-btn-primary" id="tourBtn" title="Auto Tour">Tour</button>
                     </div>
                 </div>
-                <div class="map-hint" id="mapHint">Scroll to zoom • Drag to pan</div>
-                <div class="map-hint map3d-hint" id="map3dHint" style="display: none;">WASD/Arrows to move • Scroll to zoom • Drag to rotate • Click POI to focus</div>
+                <div class="map-hint" id="mapHint">Scroll to zoom &bull; Drag to pan</div>
+                <div class="map-hint map3d-hint" id="map3dHint" style="display: none;">WASD/Arrows to move &bull; Scroll to zoom &bull; Drag to rotate &bull; Click POI to focus</div>
             </div>
 
-            <aside class="stats-panel">
+            <!-- Unified POI Info Panel (works in both 2D and 3D) -->
+            <div class="poi-info-panel" id="poiInfoPanel">
+                <button class="poi-info-close" id="poiInfoClose">&times;</button>
+                <div class="poi-info-image" id="poiInfoImage"></div>
+                <div class="poi-info-content">
+                    <h3 class="poi-info-name" id="poiInfoName"></h3>
+                    <div class="poi-info-meta" id="poiInfoMeta"></div>
+                    <p class="poi-info-description" id="poiInfoDescription"></p>
+                    <div class="poi-info-lore" id="poiInfoLore"></div>
+                    <blockquote class="poi-info-quote" id="poiInfoQuote"></blockquote>
+                    <div class="poi-info-fact" id="poiInfoFact"></div>
+                    <div class="poi-info-walkers" id="poiInfoWalkers"></div>
+                </div>
+            </div>
+
+            <aside class="stats-panel" id="statsPanel">
+                <div class="stats-drag-handle" id="statsDragHandle">
+                    <div class="drag-handle-bar"></div>
+                </div>
                 <div class="stats-header">
                     <h2>Fellowship Progress</h2>
                     <div class="walker-toggle">
@@ -123,6 +146,46 @@
 
                 <div class="walkers-container" id="walkersContainer">
                     <!-- Walker cards will be inserted here -->
+                </div>
+
+                <div class="elevation-profile-section" id="elevationSection">
+                    <div class="elevation-header" id="elevationToggle">
+                        <h3>Elevation Profile</h3>
+                        <span class="elevation-toggle-icon">&#9660;</span>
+                    </div>
+                    <div class="elevation-body" id="elevationBody">
+                        <svg class="elevation-svg" id="elevationSvg" viewBox="0 0 600 160" preserveAspectRatio="none"></svg>
+                    </div>
+                </div>
+
+                <!-- Trophy Case -->
+                <div class="trophy-case-section" id="trophyCaseSection">
+                    <div class="trophy-case-header" id="trophyCaseToggle">
+                        <h3>Trophy Case</h3>
+                        <span class="trophy-case-toggle-icon">&#9660;</span>
+                    </div>
+                    <div class="trophy-case-body" id="trophyCaseBody">
+                        <div class="badge-grid" id="badgeGrid">
+                            <!-- Badges rendered by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step Goal Calculator -->
+                <div class="goal-calc-section" id="goalCalcSection">
+                    <div class="goal-calc-header" id="goalCalcToggle">
+                        <h3>Step Goal Calculator</h3>
+                        <span class="goal-calc-toggle-icon">&#9660;</span>
+                    </div>
+                    <div class="goal-calc-body" id="goalCalcBody">
+                        <div class="goal-calc-form">
+                            <label class="goal-calc-label" for="goalTarget">Target Waypoint</label>
+                            <select id="goalTarget" class="goal-calc-select"></select>
+                            <label class="goal-calc-label" for="goalDate">Target Date</label>
+                            <input type="date" id="goalDate" class="goal-calc-date">
+                        </div>
+                        <div class="goal-calc-result" id="goalCalcResult"></div>
+                    </div>
                 </div>
 
                 <div class="journey-info">
@@ -148,10 +211,25 @@
             </aside>
         </main>
 
+        <!-- Journey Timeline Strip -->
+        <div class="journey-timeline" id="journeyTimeline"></div>
+
         <footer class="footer">
             <p>"Not all those who wander are lost."</p>
             <span class="footer-attribution">J.R.R. Tolkien</span>
         </footer>
+    </div>
+
+    <!-- Share Card Modal -->
+    <div class="share-card-modal" id="shareCardModal">
+        <div class="share-card-content">
+            <button class="share-card-close" id="shareCardClose">&times;</button>
+            <canvas id="shareCardCanvas" width="600" height="400"></canvas>
+            <div class="share-card-actions">
+                <button class="share-card-btn" id="shareCardDownload">Download Image</button>
+                <button class="share-card-btn share-card-btn-primary" id="shareCardShare">Share</button>
+            </div>
+        </div>
     </div>
 
     <div class="loading-overlay" id="loadingOverlay">
@@ -166,6 +244,8 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
     <script src="data/route.js"></script>
+    <script src="js/map3d-assets.js"></script>
+    <script src="data/map3d-placed-assets.js"></script>
     <script src="js/sheets.js"></script>
     <script src="js/map.js"></script>
     <script src="js/map3d.js"></script>

@@ -18,6 +18,10 @@ const Map3D = {
     poiObjects: [],
     walkerObjects: [],
 
+    // Placed 3D assets (from map builder)
+    placedAssetGroups: [],
+    animatedAssets: [],
+
     // Loaded textures cache
     textureCache: {},
     textureLoader: null,
@@ -31,6 +35,40 @@ const Map3D = {
     // Map dimensions
     mapWidth: 2000,
     mapHeight: 1142,
+
+    // Terrain
+    heightmapData: null,
+    heightmapWidth: 512,
+    heightmapHeight: 293,
+    maxTerrainHeight: 120,
+
+    // Terrain regions: mountain ranges and peaks mapped to UV coordinates (0-1)
+    terrainRegions: [
+        // Misty Mountains - vertical band
+        { cx: 0.51, cy: 0.31, rx: 0.03, ry: 0.12, height: 1.0, type: 'ridge' },
+        { cx: 0.51, cy: 0.22, rx: 0.025, ry: 0.06, height: 0.8, type: 'ridge' },
+        { cx: 0.52, cy: 0.42, rx: 0.025, ry: 0.06, height: 0.85, type: 'ridge' },
+        // Ephel Dúath (Mountains of Shadow) - Mordor west wall
+        { cx: 0.655, cy: 0.57, rx: 0.02, ry: 0.10, height: 0.9, type: 'ridge' },
+        // Ered Lithui (Ash Mountains) - Mordor north wall
+        { cx: 0.68, cy: 0.50, rx: 0.06, ry: 0.02, height: 0.75, type: 'ridge' },
+        // White Mountains (Ered Nimrais)
+        { cx: 0.54, cy: 0.58, rx: 0.08, ry: 0.015, height: 0.7, type: 'ridge' },
+        // Mount Doom
+        { cx: 0.706, cy: 0.582, rx: 0.015, ry: 0.015, height: 0.95, type: 'peak' },
+        // Weathertop hill
+        { cx: 0.454, cy: 0.261, rx: 0.012, ry: 0.012, height: 0.25, type: 'peak' },
+        // Shire gentle hills
+        { cx: 0.35, cy: 0.25, rx: 0.04, ry: 0.03, height: 0.1, type: 'hills' },
+        // Emyn Muil
+        { cx: 0.60, cy: 0.47, rx: 0.03, ry: 0.03, height: 0.35, type: 'hills' },
+        // Iron Hills (far east)
+        { cx: 0.80, cy: 0.20, rx: 0.05, ry: 0.04, height: 0.5, type: 'ridge' },
+        // Blue Mountains (far west)
+        { cx: 0.22, cy: 0.25, rx: 0.02, ry: 0.10, height: 0.6, type: 'ridge' },
+        // Cirith Ungol pass area
+        { cx: 0.668, cy: 0.63, rx: 0.015, ry: 0.02, height: 0.85, type: 'peak' },
+    ],
 
     // Animation
     animationId: null,
@@ -78,12 +116,7 @@ const Map3D = {
         'Argonath': 'assets/pois/argnoath-removebg-preview.png',
         'Cirith Ungol': 'assets/pois/Cirith_Ungol-removebg-preview.png',
         'Barad-dûr': 'assets/pois/barad-dur.png',
-        '_mountain': 'assets/pois/mountain.png',
-        '_city': 'assets/pois/city.png',
-        '_forest': 'assets/pois/forest.png',
-        '_water': 'assets/pois/water.png',
-        '_waypoint': 'assets/pois/waypoint.png',
-        '_default': 'assets/pois/default.png'
+        '_default': null
     },
 
     // Small billboard sizes
@@ -103,101 +136,11 @@ const Map3D = {
         'Argonath': { w: 30, h: 40 },
         'Cirith Ungol': { w: 24, h: 30 },
         'Barad-dûr': { w: 22, h: 50 },
-        '_mountain': { w: 24, h: 28 },
-        '_city': { w: 22, h: 24 },
-        '_forest': { w: 22, h: 22 },
-        '_water': { w: 18, h: 16 },
-        '_waypoint': { w: 12, h: 12 },
         '_default': { w: 16, h: 16 }
     },
 
-    // POI Lore for tooltips - what happened to Frodo & Sam here
-    poiLore: {
-        'Hobbiton': 'Where Frodo inherited Bag End from Bilbo and began his journey with the One Ring. Sam joined as his loyal companion.',
-        'Bree': 'At the Prancing Pony inn, the hobbits met Strider (Aragorn) who became their guide. Frodo accidentally put on the Ring here.',
-        'Weathertop': 'The Witch-king stabbed Frodo with a Morgul blade. Sam bravely defended his wounded master with a burning brand.',
-        'Rivendell': 'Frodo recovered from his wound and the Council of Elrond formed the Fellowship. Frodo volunteered to carry the Ring to Mordor.',
-        'Hollin Ridge': 'The Fellowship rested here before attempting the Redhorn Pass. Crebain spies forced them toward Moria.',
-        'West Gate of Moria': 'Gandalf spoke "Mellon" to open the doors. The Watcher in the Water attacked, and they fled into darkness.',
-        'Exit of Moria': 'After Gandalf fell fighting the Balrog, the Fellowship emerged grief-stricken. Sam comforted a devastated Frodo.',
-        'Lothlórien': 'Lady Galadriel showed Frodo visions in her mirror. She gave him the Phial of Galadriel - "a light in dark places."',
-        'Argonath': 'The Fellowship passed between the towering statues of Isildur and Anárion. The end of their united journey approached.',
-        'Dead Marshes': 'Gollum led Frodo and Sam through the haunted swamp. Frodo nearly fell to the ghostly lights of fallen warriors.',
-        'Black Gate': 'Frodo and Sam saw the impossible strength of Mordor\'s entrance. Gollum convinced them to take the secret path.',
-        'Morgul Road': 'They witnessed the Witch-king lead his army to war. The Ring pulled toward Minas Morgul, but Sam kept Frodo moving.',
-        'Cirith Ungol': 'Gollum led them to Shelob\'s lair. Sam fought the giant spider and believed Frodo dead, taking the Ring briefly.',
-        'Mount Doom': 'At the Crack of Doom, Frodo claimed the Ring. Gollum bit off his finger and fell into the fire, destroying the Ring forever.',
-        'Minas Tirith': 'The White City of Gondor where Gandalf brought Pippin. Later the armies gathered here before the final battle.',
-        'Minas Morgul': 'The Tower of Black Sorcery, once Minas Ithil. Home of the Nazgûl, its green glow filled Frodo with dread.',
-        'Helm\'s Deep': 'The fortress where Rohan made their stand against Saruman\'s army of 10,000 Uruk-hai.',
-        'Edoras': 'Golden hall of Meduseld where Gandalf freed King Théoden from Saruman\'s influence.',
-        'Fangorn Forest': 'Ancient forest of the Ents. Merry and Pippin met Treebeard here, leading to the march on Isengard.',
-        'Emyn Muil': 'The maze of sharp rocks where Frodo and Sam captured Gollum and made him swear to guide them.',
-    },
-
-    // Detailed POI information for info panels
-    poiDetailedInfo: {
-        'Hobbiton': {
-            region: 'The Shire',
-            funFact: 'Bag End was built into the Hill by Bungo Baggins for his wife Belladonna Took, and later inherited by Bilbo and then Frodo.'
-        },
-        'Bree': {
-            region: 'Bree-land',
-            funFact: 'Bree is one of the few places where Hobbits and Men live together. The Prancing Pony has been run by the Butterbur family for generations.'
-        },
-        'Weathertop': {
-            region: 'Arnor (ruins)',
-            funFact: 'Originally called Amon Sûl, it held the chief Palantír of the North Kingdom. The tower was destroyed in 1409 of the Third Age.'
-        },
-        'Rivendell': {
-            region: 'Eastern Eriador',
-            funFact: 'Founded by Elrond in 1697 of the Second Age, Rivendell remained hidden and protected for over 6,000 years.'
-        },
-        'Lothlórien': {
-            region: 'East of the Misty Mountains',
-            funFact: 'The mallorn trees of Lothlórien were a gift from the Elves of Tol Eressëa. They only grow in this forest in Middle-earth.'
-        },
-        'Minas Tirith': {
-            region: 'Gondor',
-            funFact: 'The White City has seven levels, each wall higher than the one below. The Tower of Ecthelion rises 300 feet above the citadel.'
-        },
-        'Mount Doom': {
-            region: 'Mordor',
-            funFact: 'Sauron chose this mountain specifically because its fires were hot enough to forge the One Ring - and the only fires that could unmake it.'
-        },
-        'Helm\'s Deep': {
-            region: 'Rohan',
-            funFact: 'Named after Helm Hammerhand, a King of Rohan who took refuge here during the Long Winter and became a figure of legend.'
-        },
-        'Edoras': {
-            region: 'Rohan',
-            funFact: 'Meduseld, the Golden Hall, is so named because its roof is thatched with gold. It can be seen glittering from miles away.'
-        },
-        'Black Gate': {
-            region: 'Mordor',
-            funFact: 'The Morannon was built by Sauron in the Second Age. Its iron gates are 60 feet high and guarded by the Towers of the Teeth.'
-        },
-        'Dead Marshes': {
-            region: 'Between Emyn Muil and Mordor',
-            funFact: 'The marshes expanded to cover the graves of those who fell in the Battle of Dagorlad at the end of the Second Age.'
-        },
-        'Cirith Ungol': {
-            region: 'Ephel Dúath (Mountains of Shadow)',
-            funFact: 'Shelob is the last child of Ungoliant, the primordial spider who helped Morgoth destroy the Two Trees of Valinor.'
-        },
-        'Fangorn Forest': {
-            region: 'Beneath the southern Misty Mountains',
-            funFact: 'Treebeard is the oldest living thing in Middle-earth, having walked the forests before even the Elves awoke.'
-        },
-        'Argonath': {
-            region: 'Northern Gondor',
-            funFact: 'The statues of Isildur and Anárion are carved from the cliffs themselves and stand over 400 feet tall.'
-        },
-        'Minas Morgul': {
-            region: 'Mordor',
-            funFact: 'Once called Minas Ithil (Tower of the Moon), it was captured by the Nazgûl in 2002 of the Third Age.'
-        }
-    },
+    // Lore data now centralized in JourneyRoute (data/route.js)
+    // Access via JourneyRoute.poiLore, JourneyRoute.poiDetailedInfo, JourneyRoute.poiQuotes
 
     /**
      * Initialize the 3D map
@@ -223,7 +166,8 @@ const Map3D = {
         await this.createMapPlane();
         this.createJourneyPath();
         await this.createPOIs();
-        this.setupWeatherSystems();
+        if (typeof AssetFactory !== 'undefined') this.loadPlacedAssets();
+        // Weather effects removed
 
         // Position camera near walker if data provided
         if (initialWalkerData && initialWalkerData.length > 0) {
@@ -302,8 +246,8 @@ const Map3D = {
      */
     showPoiInfoPanel(name) {
         const waypoint = JourneyRoute.waypoints.find(w => w.name === name);
-        const lore = this.poiLore[name] || 'A mysterious location along the journey.';
-        const detailedInfo = this.poiDetailedInfo[name] || {};
+        const lore = JourneyRoute.poiLore[name] || 'A mysterious location along the journey.';
+        const detailedInfo = JourneyRoute.poiDetailedInfo[name] || {};
 
         const miles = waypoint ? waypoint.miles : '???';
         const description = waypoint ? waypoint.description : detailedInfo.description || '';
@@ -442,6 +386,14 @@ const Map3D = {
         this.infoPanel.style.visibility = 'hidden';
     },
 
+    // Swipe and tour state
+    currentPoiIndex: 0,
+    swipeStartX: 0,
+    swipeStartY: 0,
+    isSwipingPoi: false,
+    tourActive: false,
+    tourTimeout: null,
+
     /**
      * Set up event listeners for interaction
      */
@@ -455,6 +407,157 @@ const Map3D = {
 
         // Navigation button controls
         this.setupNavButtons();
+
+        // Swipe to cycle POIs (4.3)
+        this.setupSwipeToCycle(container);
+
+        // Auto-tour button (4.4)
+        this.setupTourButton();
+    },
+
+    /**
+     * Set up horizontal swipe to cycle through POIs (4.3)
+     */
+    setupSwipeToCycle(container) {
+        container.addEventListener('touchstart', (e) => {
+            if (e.touches.length !== 1) return;
+            this.swipeStartX = e.touches[0].clientX;
+            this.swipeStartY = e.touches[0].clientY;
+            this.isSwipingPoi = false;
+        }, { passive: true });
+
+        container.addEventListener('touchend', (e) => {
+            if (!this.swipeStartX) return;
+            const dx = (e.changedTouches[0] || {}).clientX - this.swipeStartX;
+            const dy = (e.changedTouches[0] || {}).clientY - this.swipeStartY;
+
+            // Only trigger if horizontal swipe is dominant and exceeds threshold
+            if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2) {
+                const waypoints = JourneyRoute.waypoints;
+                if (dx < 0) {
+                    // Swipe left → next POI
+                    this.currentPoiIndex = Math.min(this.currentPoiIndex + 1, waypoints.length - 1);
+                } else {
+                    // Swipe right → previous POI
+                    this.currentPoiIndex = Math.max(this.currentPoiIndex - 1, 0);
+                }
+
+                const wp = waypoints[this.currentPoiIndex];
+                const pos = this.mapToWorld(wp.x, wp.y);
+                this.smoothFocusOn(pos.x, pos.z, true);
+
+                // Show label
+                const label = document.getElementById('swipePoiLabel');
+                if (label) {
+                    label.textContent = wp.name;
+                    label.classList.add('visible');
+                    clearTimeout(this._swipeLabelTimeout);
+                    this._swipeLabelTimeout = setTimeout(() => label.classList.remove('visible'), 2000);
+                }
+            }
+            this.swipeStartX = 0;
+            this.swipeStartY = 0;
+        });
+    },
+
+    /**
+     * Set up auto-tour button (4.4)
+     */
+    setupTourButton() {
+        const tourBtn = document.getElementById('tourBtn');
+        const tourIndicator = document.getElementById('tourIndicator');
+        if (!tourBtn) return;
+
+        tourBtn.addEventListener('click', () => {
+            if (this.tourActive) {
+                this.stopTour();
+            } else {
+                this.startTour();
+            }
+        });
+
+        if (tourIndicator) {
+            tourIndicator.addEventListener('click', () => this.stopTour());
+        }
+
+        // Cancel tour on any user camera interaction
+        if (this.controls) {
+            this.controls.addEventListener('start', () => {
+                if (this.tourActive) this.stopTour();
+            });
+        }
+    },
+
+    /**
+     * Start auto-tour through waypoints (4.4)
+     */
+    startTour() {
+        this.tourActive = true;
+        this.currentPoiIndex = 0;
+
+        const tourBtn = document.getElementById('tourBtn');
+        const indicator = document.getElementById('tourIndicator');
+        if (tourBtn) tourBtn.textContent = 'Stop';
+        if (indicator) indicator.classList.add('active');
+
+        this.tourStep();
+    },
+
+    /**
+     * Execute one step of the tour
+     */
+    tourStep() {
+        if (!this.tourActive) return;
+
+        const waypoints = JourneyRoute.waypoints;
+        if (this.currentPoiIndex >= waypoints.length) {
+            this.stopTour();
+            return;
+        }
+
+        const wp = waypoints[this.currentPoiIndex];
+        const pos = this.mapToWorld(wp.x, wp.y);
+        this.smoothFocusOn(pos.x, pos.z, true);
+
+        // Show the POI label
+        const label = document.getElementById('swipePoiLabel');
+        if (label) {
+            label.textContent = wp.name;
+            label.classList.add('visible');
+        }
+
+        // Brief info panel display
+        if (typeof App !== 'undefined' && App.showPoiInfoPanel) {
+            setTimeout(() => {
+                if (this.tourActive) App.showPoiInfoPanel(wp.name);
+            }, 800);
+        }
+
+        this.currentPoiIndex++;
+
+        // Move to next waypoint after pause
+        this.tourTimeout = setTimeout(() => {
+            if (typeof App !== 'undefined') App.hidePoiInfoPanel();
+            if (label) label.classList.remove('visible');
+            setTimeout(() => this.tourStep(), 500);
+        }, 3000);
+    },
+
+    /**
+     * Stop the auto-tour
+     */
+    stopTour() {
+        this.tourActive = false;
+        if (this.tourTimeout) clearTimeout(this.tourTimeout);
+
+        const tourBtn = document.getElementById('tourBtn');
+        const indicator = document.getElementById('tourIndicator');
+        const label = document.getElementById('swipePoiLabel');
+
+        if (tourBtn) tourBtn.textContent = 'Tour';
+        if (indicator) indicator.classList.remove('active');
+        if (label) label.classList.remove('visible');
+        if (typeof App !== 'undefined') App.hidePoiInfoPanel();
     },
 
     /**
@@ -469,43 +572,45 @@ const Map3D = {
             });
         });
 
-        // D-pad movement buttons
+        // D-pad movement buttons (mouse + touch)
         document.querySelectorAll('[data-dir]').forEach(btn => {
-            btn.addEventListener('mousedown', () => {
+            const startHandler = () => {
                 const dir = btn.dataset.dir;
                 if (dir === 'up') this.keys.forward = true;
                 if (dir === 'down') this.keys.backward = true;
                 if (dir === 'left') this.keys.left = true;
                 if (dir === 'right') this.keys.right = true;
-            });
-            btn.addEventListener('mouseup', () => {
+            };
+            const stopHandler = () => {
                 this.keys.forward = false;
                 this.keys.backward = false;
                 this.keys.left = false;
                 this.keys.right = false;
-            });
-            btn.addEventListener('mouseleave', () => {
-                this.keys.forward = false;
-                this.keys.backward = false;
-                this.keys.left = false;
-                this.keys.right = false;
-            });
+            };
+            btn.addEventListener('mousedown', startHandler);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); startHandler(); }, { passive: false });
+            btn.addEventListener('mouseup', stopHandler);
+            btn.addEventListener('touchend', stopHandler);
+            btn.addEventListener('mouseleave', stopHandler);
+            btn.addEventListener('touchcancel', stopHandler);
         });
 
-        // Zoom buttons
+        // Zoom buttons (mouse + touch)
         document.querySelectorAll('[data-zoom]').forEach(btn => {
-            btn.addEventListener('mousedown', () => {
+            const startHandler = () => {
                 if (btn.dataset.zoom === 'in') this.keys.zoomIn = true;
                 if (btn.dataset.zoom === 'out') this.keys.zoomOut = true;
-            });
-            btn.addEventListener('mouseup', () => {
+            };
+            const stopHandler = () => {
                 this.keys.zoomIn = false;
                 this.keys.zoomOut = false;
-            });
-            btn.addEventListener('mouseleave', () => {
-                this.keys.zoomIn = false;
-                this.keys.zoomOut = false;
-            });
+            };
+            btn.addEventListener('mousedown', startHandler);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); startHandler(); }, { passive: false });
+            btn.addEventListener('mouseup', stopHandler);
+            btn.addEventListener('touchend', stopHandler);
+            btn.addEventListener('mouseleave', stopHandler);
+            btn.addEventListener('touchcancel', stopHandler);
         });
 
         // Reset view button
@@ -764,7 +869,7 @@ const Map3D = {
         if (intersects.length > 0) {
             const poi = intersects[0].object;
             const name = poi.userData.name;
-            const lore = this.poiLore[name] || `A location along the journey to Mount Doom.`;
+            const lore = JourneyRoute.poiLore[name] || `A location along the journey to Mount Doom.`;
 
             this.tooltip.innerHTML = `<strong style="color: #ffd700; font-size: 15px;">${name}</strong><br><br>${lore}`;
             this.tooltip.style.opacity = '1';
@@ -824,7 +929,12 @@ const Map3D = {
             const poi = intersects[0].object;
             const name = poi.userData.name;
             this.smoothFocusOn(poi.position.x, poi.position.z, true);
-            this.showPoiInfoPanel(name);
+            // Use unified POI panel
+            if (typeof App !== 'undefined' && App.showPoiInfoPanel) {
+                App.showPoiInfoPanel(name);
+            } else {
+                this.showPoiInfoPanel(name);
+            }
         }
     },
 
@@ -838,9 +948,10 @@ const Map3D = {
 
         this.currentWalkerPosition = point;
 
-        // Position camera near walker with offset
-        this.camera.position.set(point.x + 200, 400, point.z + 300);
-        this.controls.target.set(point.x, 0, point.z);
+        // Position camera near walker with offset, accounting for terrain height
+        const terrainY = point.y || 0;
+        this.camera.position.set(point.x + 200, terrainY + 400, point.z + 300);
+        this.controls.target.set(point.x, terrainY, point.z);
         this.controls.update();
     },
 
@@ -860,7 +971,7 @@ const Map3D = {
             z: this.camera.position.z
         };
         const startTarget = this.controls.target.clone();
-        const endTarget = new THREE.Vector3(x, 0, z);
+        const endTarget = new THREE.Vector3(x, terrainY, z);
 
         let progress = 0;
         const animate = () => {
@@ -925,15 +1036,29 @@ const Map3D = {
     setupControls() {
         this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
         this.controls.enableDamping = true;
-        this.controls.dampingFactor = 0.08;
         this.controls.minDistance = 150;
         this.controls.maxDistance = 2000;
         this.controls.minPolarAngle = 0.3;
-        this.controls.maxPolarAngle = Math.PI / 2.2;
+        this.controls.maxPolarAngle = Math.PI / 2.5;
         this.controls.enablePan = true;
-        this.controls.panSpeed = 1.2;
-        this.controls.rotateSpeed = 0.8;
         this.controls.zoomSpeed = 1.5;
+
+        const isMobile = 'ontouchstart' in window;
+        if (isMobile) {
+            // Touch-optimized settings
+            this.controls.dampingFactor = 0.12;
+            this.controls.rotateSpeed = 1.0;
+            this.controls.panSpeed = 1.5;
+            // Explicit touch mapping: ONE finger = ROTATE, TWO fingers = DOLLY_PAN
+            this.controls.touches = {
+                ONE: THREE.TOUCH.ROTATE,
+                TWO: THREE.TOUCH.DOLLY_PAN
+            };
+        } else {
+            this.controls.dampingFactor = 0.08;
+            this.controls.rotateSpeed = 0.8;
+            this.controls.panSpeed = 1.2;
+        }
 
         // Smooth keyboard controls
         this.controls.keys = {
@@ -962,27 +1087,26 @@ const Map3D = {
         fillLight.position.set(-500, 300, -500);
         this.scene.add(fillLight);
 
-        // Lightning light (hidden by default)
-        this.lightningLight = new THREE.PointLight(0xffffff, 0, 3000);
-        this.lightningLight.position.set(0, 800, 0);
-        this.scene.add(this.lightningLight);
     },
 
     /**
-     * Create flat map plane with texture
+     * Create terrain map plane with heightmap displacement
      */
     async createMapPlane() {
-        return new Promise((resolve) => {
+
+        return new Promise((resolve, reject) => {
             this.textureLoader.load('assets/map.webp', (texture) => {
+                console.log('[Map3D] Map texture loaded:', texture.image.width, 'x', texture.image.height);
                 texture.minFilter = THREE.LinearFilter;
                 texture.magFilter = THREE.LinearFilter;
 
                 const geometry = new THREE.PlaneGeometry(this.mapWidth, this.mapHeight);
+
                 const material = new THREE.MeshStandardMaterial({
                     map: texture,
                     roughness: 0.9,
                     metalness: 0.1,
-                    side: THREE.FrontSide
+                    side: THREE.DoubleSide
                 });
 
                 this.mapPlane = new THREE.Mesh(geometry, material);
@@ -991,6 +1115,11 @@ const Map3D = {
                 this.scene.add(this.mapPlane);
 
                 resolve();
+            },
+            undefined,
+            (err) => {
+                console.error('Failed to load map texture:', err);
+                reject(new Error('Failed to load map.webp'));
             });
         });
     },
@@ -1005,17 +1134,124 @@ const Map3D = {
     },
 
     /**
+     * Generate a heightmap using Canvas2D with Gaussian blobs for mountain ranges
+     */
+    generateHeightmap() {
+        const w = this.heightmapWidth;
+        const h = this.heightmapHeight;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        // Start with black (zero height)
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, w, h);
+
+        // Paint each terrain region as a radial gradient blob
+        this.terrainRegions.forEach(region => {
+            const cx = region.cx * w;
+            const cy = region.cy * h;
+            const rx = region.rx * w;
+            const ry = region.ry * h;
+            const radius = Math.max(rx, ry);
+            const intensity = Math.round(region.height * 255);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(rx / radius, ry / radius);
+
+            const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+            gradient.addColorStop(0, `rgba(${intensity}, ${intensity}, ${intensity}, 1)`);
+            gradient.addColorStop(0.5, `rgba(${intensity}, ${intensity}, ${intensity}, 0.6)`);
+            gradient.addColorStop(1, `rgba(${intensity}, ${intensity}, ${intensity}, 0)`);
+
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = gradient;
+            ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+            ctx.restore();
+        });
+
+        // Box blur for smoothing (3 passes)
+        const imageData = ctx.getImageData(0, 0, w, h);
+        const src = imageData.data;
+
+        for (let pass = 0; pass < 3; pass++) {
+            const tmp = new Uint8ClampedArray(src);
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    const i = (y * w + x) * 4;
+                    const sum =
+                        tmp[((y - 1) * w + x) * 4] +
+                        tmp[((y + 1) * w + x) * 4] +
+                        tmp[(y * w + x - 1) * 4] +
+                        tmp[(y * w + x + 1) * 4] +
+                        tmp[i];
+                    src[i] = src[i + 1] = src[i + 2] = Math.round(sum / 5);
+                }
+            }
+        }
+
+        // Extract single-channel height data (0-255)
+        this.heightmapData = new Float32Array(w * h);
+        for (let i = 0; i < w * h; i++) {
+            // Clamp to 255 max since lighter blending can exceed
+            this.heightmapData[i] = Math.min(src[i * 4], 255) / 255;
+        }
+    },
+
+    /**
+     * Get terrain height at a world position using bilinear interpolation
+     * @param {number} worldX - X position in world space
+     * @param {number} worldZ - Z position in world space
+     * @returns {number} Height in world units (0 to maxTerrainHeight)
+     */
+    getTerrainHeight(worldX, worldZ) {
+        if (!this.heightmapData) return 0;
+
+        // Convert world coords to UV (0-1)
+        const u = (worldX / this.mapWidth) + 0.5;
+        const v = (worldZ / this.mapHeight) + 0.5;
+
+        // Convert to heightmap pixel coords
+        const w = this.heightmapWidth;
+        const h = this.heightmapHeight;
+        const px = u * (w - 1);
+        const py = v * (h - 1);
+
+        // Clamp
+        const x0 = Math.max(0, Math.min(w - 2, Math.floor(px)));
+        const y0 = Math.max(0, Math.min(h - 2, Math.floor(py)));
+        const x1 = x0 + 1;
+        const y1 = y0 + 1;
+        const fx = px - x0;
+        const fy = py - y0;
+
+        // Bilinear interpolation
+        const h00 = this.heightmapData[y0 * w + x0];
+        const h10 = this.heightmapData[y0 * w + x1];
+        const h01 = this.heightmapData[y1 * w + x0];
+        const h11 = this.heightmapData[y1 * w + x1];
+
+        const hTop = h00 + (h10 - h00) * fx;
+        const hBot = h01 + (h11 - h01) * fx;
+        const height = hTop + (hBot - hTop) * fy;
+
+        return height * this.maxTerrainHeight;
+    },
+
+    /**
      * Create the journey path
      */
     createJourneyPath() {
-        const points = JourneyRoute.waypoints.map(wp => {
+        // Create a rough curve from waypoints first
+        const waypointPoints = JourneyRoute.waypoints.map(wp => {
             const pos = this.mapToWorld(wp.x, wp.y);
-            return new THREE.Vector3(pos.x, 3, pos.z);
+            return new THREE.Vector3(pos.x, 0, pos.z);
         });
+        const curve = new THREE.CatmullRomCurve3(waypointPoints);
 
-        const curve = new THREE.CatmullRomCurve3(points);
-
-        const tubeGeometry = new THREE.TubeGeometry(curve, 200, 1.5, 8, false);
+        const tubeGeometry = new THREE.TubeGeometry(curve, 400, 1.5, 8, false);
         const tubeMaterial = new THREE.MeshStandardMaterial({
             color: 0xffd700,
             emissive: 0xffa500,
@@ -1035,6 +1271,10 @@ const Map3D = {
      */
     loadTexture(url) {
         return new Promise((resolve) => {
+            if (!url) {
+                resolve(null);
+                return;
+            }
             if (this.textureCache[url]) {
                 resolve(this.textureCache[url]);
                 return;
@@ -1206,13 +1446,54 @@ const Map3D = {
     },
 
     /**
+     * Load and render placed 3D assets from MapAssets data
+     */
+    loadPlacedAssets() {
+        if (typeof MapAssets === 'undefined' || !MapAssets.assets) return;
+
+        MapAssets.assets.forEach(asset => {
+            try {
+                const result = AssetFactory.create(asset.type, asset.variant, asset.params || {});
+                if (!result || !result.group) return;
+
+                const pos = this.mapToWorld(asset.x, asset.y);
+                result.group.position.set(pos.x, 0, pos.z);
+
+                if (asset.scale) {
+                    result.group.scale.set(
+                        asset.scale.x || 1,
+                        asset.scale.y || 1,
+                        asset.scale.z || 1
+                    );
+                }
+                if (asset.rotation) {
+                    result.group.rotation.y = asset.rotation;
+                }
+
+                this.scene.add(result.group);
+                this.placedAssetGroups.push(result.group);
+
+                if (result.animationData && asset.animation && asset.animation.enabled) {
+                    this.animatedAssets.push({
+                        animationData: result.animationData,
+                        group: result.group
+                    });
+                }
+            } catch (e) {
+                console.warn('[Map3D] Failed to load asset:', asset.id, e);
+            }
+        });
+
+        console.log('[Map3D] Loaded', this.placedAssetGroups.length, 'placed assets');
+    },
+
+    /**
      * Create a billboard sprite for a POI
      */
     async createBillboard(xPercent, yPercent, name, type) {
         const pos = this.mapToWorld(xPercent, yPercent);
         const imageUrl = this.getPoiImageUrl(name, type);
         const size = this.getPoiSize(name, type);
-
         const texture = await this.loadTexture(imageUrl);
 
         let material;
@@ -1226,10 +1507,11 @@ const Map3D = {
             material = this.createFallbackMaterial(name, type);
         }
 
+        const spriteBaseY = size.h / 2 + 3;
         const sprite = new THREE.Sprite(material);
-        sprite.position.set(pos.x, size.h / 2 + 3, pos.z);
+        sprite.position.set(pos.x, spriteBaseY, pos.z);
         sprite.scale.set(size.w, size.h, 1);
-        sprite.userData = { name, type, baseY: size.h / 2 + 3 };
+        sprite.userData = { name, type, baseY: spriteBaseY };
 
         this.poiObjects.push(sprite);
         this.scene.add(sprite);
@@ -1249,7 +1531,7 @@ const Map3D = {
         this.poiObjects.push(label);
         this.scene.add(label);
 
-        this.addGroundMarker(pos.x, pos.z, name, type);
+        this.addGroundMarker(pos.x, pos.z, name, type, 0);
     },
 
     /**
@@ -1302,7 +1584,7 @@ const Map3D = {
     /**
      * Add a ground marker
      */
-    addGroundMarker(x, z, name, type) {
+    addGroundMarker(x, z, name, type, terrainY) {
         const colors = {
             mountain: 0x5c5c5c,
             city: 0xffd700,
@@ -1311,6 +1593,7 @@ const Map3D = {
             waypoint: 0xffd700
         };
         const color = colors[type] || 0xffd700;
+        const groundY = (terrainY || 0) + 1;
 
         const ringGeometry = new THREE.RingGeometry(5, 8, 32);
         const ringMaterial = new THREE.MeshBasicMaterial({
@@ -1321,10 +1604,119 @@ const Map3D = {
         });
         const ring = new THREE.Mesh(ringGeometry, ringMaterial);
         ring.rotation.x = -Math.PI / 2;
-        ring.position.set(x, 1, z);
+        ring.position.set(x, groundY, z);
         ring.userData = { name, type, isGroundMarker: true };
         this.poiObjects.push(ring);
         this.scene.add(ring);
+    },
+
+    /**
+     * Create animated water plane for the Sea (western edge)
+     */
+    createWaterPlane() {
+        const waterWidth = 500;
+        const waterHeight = this.mapHeight;
+        const geometry = new THREE.PlaneGeometry(waterWidth, waterHeight, 32, 32);
+
+        // Generate blue gradient water texture
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 256, 256);
+        grad.addColorStop(0, '#1a3a5c');
+        grad.addColorStop(0.3, '#2a5a8c');
+        grad.addColorStop(0.6, '#1a4a7c');
+        grad.addColorStop(1, '#0a2a4c');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Wave lines
+        ctx.strokeStyle = 'rgba(100, 180, 255, 0.15)';
+        ctx.lineWidth = 2;
+        for (let y = 0; y < 256; y += 16) {
+            ctx.beginPath();
+            for (let x = 0; x < 256; x += 4) {
+                const wave = Math.sin(x * 0.05 + y * 0.1) * 3;
+                if (x === 0) ctx.moveTo(x, y + wave);
+                else ctx.lineTo(x, y + wave);
+            }
+            ctx.stroke();
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(3, 3);
+
+        const material = new THREE.MeshStandardMaterial({
+            map: texture,
+            transparent: true,
+            opacity: 0.75,
+            roughness: 0.2,
+            metalness: 0.3,
+            side: THREE.FrontSide
+        });
+
+        this.waterPlane = new THREE.Mesh(geometry, material);
+        this.waterPlane.rotation.x = -Math.PI / 2;
+        this.waterPlane.position.set(-this.mapWidth / 2 - waterWidth / 2 + 50, -2, 0);
+        this.scene.add(this.waterPlane);
+
+        // Store geometry reference for wave animation
+        this.waterGeometry = geometry;
+        this.waterOriginalPositions = new Float32Array(geometry.attributes.position.array);
+    },
+
+    /**
+     * Create drifting cloud shadow layer over terrain
+     */
+    createCloudShadows() {
+        const cloudWidth = this.mapWidth * 1.5;
+        const cloudHeight = this.mapHeight * 1.5;
+        const geometry = new THREE.PlaneGeometry(cloudWidth, cloudHeight);
+
+        // Generate cloud shadow texture with overlapping blobs
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0)';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Overlapping radial gradient blobs for cloud shadows
+        for (let i = 0; i < 40; i++) {
+            const cx = Math.random() * 512;
+            const cy = Math.random() * 512;
+            const r = 40 + Math.random() * 80;
+            const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+            gradient.addColorStop(0, 'rgba(0, 0, 0, 0.12)');
+            gradient.addColorStop(0.5, 'rgba(0, 0, 0, 0.06)');
+            gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+
+        const material = new THREE.MeshBasicMaterial({
+            map: texture,
+            transparent: true,
+            opacity: 0.4,
+            blending: THREE.MultiplyBlending,
+            depthWrite: false,
+            side: THREE.FrontSide
+        });
+
+        this.cloudShadowPlane = new THREE.Mesh(geometry, material);
+        this.cloudShadowPlane.rotation.x = -Math.PI / 2;
+        this.cloudShadowPlane.position.set(0, this.maxTerrainHeight + 5, 0);
+        this.cloudShadowTexture = texture;
+        this.cloudShadowMaterial = material;
+        this.scene.add(this.cloudShadowPlane);
     },
 
     /**
@@ -1437,6 +1829,16 @@ const Map3D = {
         });
         if (this.sunLight) this.sunLight.intensity = 0.8;
 
+        // Update cloud shadow opacity per weather
+        if (this.cloudShadowMaterial) {
+            switch (weather) {
+                case 'rain': this.cloudShadowMaterial.opacity = 0.7; break;
+                case 'fog': this.cloudShadowMaterial.opacity = 0.6; break;
+                case 'snow': this.cloudShadowMaterial.opacity = 0.3; break;
+                default: this.cloudShadowMaterial.opacity = 0.4;
+            }
+        }
+
         switch (weather) {
             case 'rain':
                 this.rainParticles.visible = true;
@@ -1521,12 +1923,13 @@ const Map3D = {
             }
         });
 
-        // Random lightning during rain
-        if (this.currentWeather === 'rain' && Math.random() < 0.002) {
-            this.triggerLightning();
+        // Update placed asset animations (smoke, fog, water, etc.)
+        if (typeof AssetFactory !== 'undefined' && this.animatedAssets.length > 0) {
+            this.animatedAssets.forEach(item => {
+                AssetFactory.updateAnimations(item.animationData, item.group, time);
+            });
         }
 
-        this.updateParticles();
     },
 
     /**
@@ -1625,9 +2028,10 @@ const Map3D = {
                 material = new THREE.SpriteMaterial({ map: texture, transparent: true });
             }
 
+            // Walker Y comes from the terrain-following pathCurve
+            const walkerY = point.y;
             const sprite = new THREE.Sprite(material);
-            sprite.position.copy(point);
-            sprite.position.y = 25;
+            sprite.position.set(point.x, walkerY + 22, point.z);
             sprite.scale.set(30, 30, 1);
 
             // Store walker data for tooltip
@@ -1659,8 +2063,7 @@ const Map3D = {
                 strokeWidth: 5,
                 shadowBlur: 8
             });
-            label.position.copy(point);
-            label.position.y = 58;
+            label.position.set(point.x, walkerY + 55, point.z);
             this.walkerObjects.push(label);
             this.scene.add(label);
 
@@ -1674,7 +2077,7 @@ const Map3D = {
             });
             const ring = new THREE.Mesh(ringGeometry, ringMaterial);
             ring.rotation.x = -Math.PI / 2;
-            ring.position.set(point.x, 2, point.z);
+            ring.position.set(point.x, walkerY - 1, point.z);
 
             this.walkerObjects.push(ring);
             this.scene.add(ring);
