@@ -121,7 +121,8 @@ const SheetsAPI = {
                     const walkerData = {
                         name: walker.name,
                         miles: data.totalMiles,
-                        steps: Math.round(data.totalMiles * 2000)
+                        steps: Math.round(data.totalMiles * 2000),
+                        history: data.history || []
                     };
                     results.push(walkerData);
                     this.saveToCache(walkerId, walkerData);
@@ -168,7 +169,8 @@ const SheetsAPI = {
                 const walkerData = {
                     name: walker.name,
                     miles: data.totalMiles,
-                    steps: Math.round(data.totalMiles * 2000)
+                    steps: Math.round(data.totalMiles * 2000),
+                    history: data.history || []
                 };
                 results.push(walkerData);
                 // Cache successful fetch
@@ -258,6 +260,7 @@ const SheetsAPI = {
         // Find the header row that contains "Total" as a column header
         let totalColumnIndex = -1;
         let dataStartRow = -1;
+        let headerColumns = null;
 
         for (let i = 0; i < lines.length; i++) {
             const columns = this.parseCSVLine(lines[i]);
@@ -268,6 +271,7 @@ const SheetsAPI = {
             if (totalIdx !== -1) {
                 totalColumnIndex = totalIdx;
                 dataStartRow = i + 1;
+                headerColumns = columns;
                 console.log(`[Parse] Found "Total" header at row ${i}, column ${totalIdx}`);
                 console.log(`[Parse] Header row:`, columns);
                 break;
@@ -283,23 +287,76 @@ const SheetsAPI = {
             return { totalMiles: 0 };
         }
 
-        // Find the last row with a valid total value
+        // Locate the daily columns by header name. The Walk to Mordor sheet's
+        // layout is: Date (month label) | Challenge ("Day N") | Steps | Miles | Total.
+        // We use the sheet's own per-day Miles/Steps and the "Day N" counter
+        // rather than fragile calendar-date parsing.
+        const cols = this.locateColumns(headerColumns, totalColumnIndex);
+
+        const history = [];
         let lastTotal = 0;
         let lastValidRow = -1;
 
         for (let i = dataStartRow; i < lines.length; i++) {
-            const columns = this.parseCSVLine(lines[i]);
-            if (columns.length > totalColumnIndex) {
-                const value = parseFloat(columns[totalColumnIndex]);
-                if (!isNaN(value) && value > 0) {
-                    lastTotal = value;
-                    lastValidRow = i;
-                }
+            const c = this.parseCSVLine(lines[i]);
+            if (c.length <= totalColumnIndex) continue;
+
+            const total = parseFloat(c[totalColumnIndex]);
+            if (isNaN(total) || total <= 0) continue; // skip blank / non-data rows
+            lastTotal = total;
+            lastValidRow = i;
+
+            // Day number from a "Day 33" style cell (Challenge column).
+            let day = null;
+            if (cols.day >= 0) {
+                const m = /(\d+)/.exec(c[cols.day] || '');
+                if (m) day = parseInt(m[1], 10);
+            }
+
+            const miles = cols.miles >= 0 ? parseFloat(c[cols.miles]) : NaN;
+            const steps = cols.steps >= 0 ? parseFloat((c[cols.steps] || '').replace(/[, ]/g, '')) : NaN;
+            const month = cols.date >= 0 ? (c[cols.date] || '').trim() : null;
+
+            // A "day" row needs both a day number and a daily-miles figure.
+            // Milestone divider rows (e.g. "Bree") have a total but no day.
+            if (day !== null && !isNaN(miles)) {
+                history.push({
+                    day,
+                    miles,
+                    steps: isNaN(steps) ? null : steps,
+                    total,
+                    month: month || null
+                });
             }
         }
 
-        console.log(`[Parse] Last valid total: ${lastTotal} (row ${lastValidRow})`);
-        return { totalMiles: lastTotal };
+        console.log(`[Parse] Last total: ${lastTotal} (row ${lastValidRow}); ` +
+            `${history.length} day-rows; cols=${JSON.stringify(cols)}`);
+        return { totalMiles: lastTotal, history };
+    },
+
+    /**
+     * Map the sheet's columns to roles by header name, with sensible fallbacks
+     * relative to the Total column for the standard Walk to Mordor layout.
+     * @returns {{date:number, day:number, steps:number, miles:number}}
+     */
+    locateColumns(headerColumns, totalColumnIndex) {
+        const find = (re) => headerColumns
+            ? headerColumns.findIndex(h => re.test((h || '').toLowerCase().trim()))
+            : -1;
+
+        let date = find(/^date$/);
+        let day = find(/challenge|^day$/);
+        let steps = find(/step/);
+        let miles = find(/^miles?$/);
+
+        // Fallback to the canonical layout (Date | Challenge | Steps | Miles | Total).
+        if (miles === -1 && totalColumnIndex >= 1) miles = totalColumnIndex - 1;
+        if (steps === -1 && totalColumnIndex >= 2) steps = totalColumnIndex - 2;
+        if (day === -1 && totalColumnIndex >= 3) day = totalColumnIndex - 3;
+        if (date === -1 && totalColumnIndex >= 4) date = totalColumnIndex - 4;
+
+        return { date, day, steps, miles };
     },
 
     /**
@@ -349,19 +406,49 @@ const DemoData = {
         kylie: { name: 'Kylie', miles: 571.3, steps: 1142600 }
     },
 
+    /**
+     * Build a plausible daily history (cumulative miles ending today) so the
+     * calendar/records/heatmap features have something to render in demo mode.
+     * Deterministic shape (no Math.random) so it's stable across reloads.
+     */
+    generateHistory(totalMiles, days = 150) {
+        const raw = [];
+        let sum = 0;
+        for (let i = 0; i < days; i++) {
+            const dow = i % 7;
+            const weekend = (dow === 5 || dow === 6) ? 1.5 : 1;        // walk more on weekends
+            const wobble = 0.5 + (Math.sin(i * 1.7) + 1) / 2;          // 0.5..1.5 variation
+            const rest = (i % 9 === 4) ? 0 : 1;                        // a rest day every ~9 days
+            const v = weekend * wobble * rest;
+            raw.push(v);
+            sum += v;
+        }
+        const scale = totalMiles / (sum || 1);
+        let cum = 0;
+        return raw.map((v, i) => {
+            const miles = Math.round(v * scale * 100) / 100;
+            cum += miles;
+            return { day: i + 1, miles, steps: Math.round(miles * 2000), total: Math.round(cum * 10) / 10, month: null };
+        });
+    },
+
+    withHistory(walker) {
+        return { ...walker, history: this.generateHistory(walker.miles) };
+    },
+
     getWalkers() {
         const selectedWalker = SheetsAPI.selectedWalker;
         if (selectedWalker === 'kylie') {
-            return [this.hardcodedWalkers.kylie];
+            return [this.withHistory(this.hardcodedWalkers.kylie)];
         }
-        return [this.hardcodedWalkers.joely];
+        return [this.withHistory(this.hardcodedWalkers.joely)];
     },
 
     // Get both walkers for views that show everyone
     getAllWalkers() {
         return [
-            this.hardcodedWalkers.joely,
-            this.hardcodedWalkers.kylie
+            this.withHistory(this.hardcodedWalkers.joely),
+            this.withHistory(this.hardcodedWalkers.kylie)
         ];
     }
 };

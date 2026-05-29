@@ -77,6 +77,10 @@ const MapRenderer = {
 
         // Draw path and landmarks immediately
         this.drawJourneyPath();
+        this.drawPaceHeatmapLayer();
+        this.drawFogOfWar();
+        this.drawDayNightTerminator();
+        this.drawSauronEye();
         this.drawLandmarks();
         this.setupControls();
 
@@ -427,6 +431,7 @@ const MapRenderer = {
         }));
 
         const pathData = this.createSmoothPath(points);
+        this.pathData = pathData; // reused by fog / pace-heatmap layers
 
         // Background path
         const bgPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -758,6 +763,10 @@ const MapRenderer = {
 
         this.journeyPath.style.strokeDashoffset = this.pathLength - traveledLength;
         this.updateLandmarkStatus(miles);
+
+        // Let the atmospheric layers follow the replay playhead too.
+        this.updateFogOfWar(miles);
+        this.updateSauronEye(miles);
     },
 
     // Track if this is the first update (for initial centering)
@@ -774,13 +783,254 @@ const MapRenderer = {
         this.updateWalkerPositions(walkers);
         this.updateTrail(walkers);
 
+        // Update atmospheric / data-driven map layers
+        const maxMiles = Math.max(...walkers.map(w => w.miles || JourneyRoute.stepsToMiles(w.steps) || 0), 0);
+        this.updateFogOfWar(maxMiles);
+        this.updateSauronEye(maxMiles);
+        this.updatePaceHeatmap(walkers[0]);
+
         // Center on walker position on first load
         if (!this.hasInitialCentered && walkers.length > 0) {
-            const maxMiles = Math.max(...walkers.map(w => w.miles || 0));
             if (maxMiles > 0) {
                 this.centerOnWalker(maxMiles);
                 this.hasInitialCentered = true;
             }
         }
+    },
+
+    // ===== Atmospheric & data-driven map layers =====
+
+    /** Small helper to build namespaced SVG elements. */
+    svgEl(tag, attrs = {}) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const k in attrs) el.setAttribute(k, attrs[k]);
+        return el;
+    },
+
+    getDefs() {
+        let defs = this.svg.querySelector('defs');
+        if (!defs) {
+            defs = this.svgEl('defs');
+            this.svg.insertBefore(defs, this.svg.firstChild);
+        }
+        return defs;
+    },
+
+    /**
+     * Fog of war — a dark misty layer over the whole map with a revealed
+     * corridor along the traveled route and clearings around reached towns.
+     */
+    drawFogOfWar() {
+        const W = this.imageWidth, H = this.imageHeight;
+        const defs = this.getDefs();
+
+        // Soft blur so the revealed edges look misty rather than hard-cut.
+        const filter = this.svgEl('filter', { id: 'fogBlur', x: '-20%', y: '-20%', width: '140%', height: '140%' });
+        filter.appendChild(this.svgEl('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: Math.round(W * 0.012) }));
+        defs.appendChild(filter);
+
+        // Mask: white = fog shows, black = map revealed.
+        const mask = this.svgEl('mask', { id: 'fogMask', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: W, height: H });
+        mask.appendChild(this.svgEl('rect', { x: 0, y: 0, width: W, height: H, fill: 'white' }));
+
+        const reveal = this.svgEl('g', { id: 'fogRevealGroup', filter: 'url(#fogBlur)' });
+        const corridor = this.svgEl('path', {
+            id: 'fogCorridor', d: this.pathData || '', fill: 'none', stroke: 'black',
+            'stroke-width': Math.round(W * 0.045), 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+        });
+        corridor.style.strokeDasharray = this.pathLength;
+        corridor.style.strokeDashoffset = this.pathLength; // nothing revealed yet
+        reveal.appendChild(corridor);
+        reveal.appendChild(this.svgEl('g', { id: 'fogWaypoints' }));
+        mask.appendChild(reveal);
+        defs.appendChild(mask);
+
+        this.fogRect = this.svgEl('rect', { x: 0, y: 0, width: W, height: H, mask: 'url(#fogMask)', class: 'map-fog' });
+        this.svg.insertBefore(this.fogRect, this.landmarksGroup);
+    },
+
+    updateFogOfWar(miles) {
+        if (!this.fogRect || !this.journeyPath) return;
+        const traveled = this.getPathLengthAtMiles(miles);
+        const corridor = document.getElementById('fogCorridor');
+        if (corridor) corridor.style.strokeDashoffset = this.pathLength - traveled;
+
+        const wpGroup = document.getElementById('fogWaypoints');
+        if (wpGroup) {
+            wpGroup.innerHTML = '';
+            const r = Math.round(this.imageWidth * 0.03);
+            JourneyRoute.waypoints.forEach(wp => {
+                if (miles >= wp.miles) {
+                    const x = (wp.x / 100) * this.imageWidth;
+                    const y = (wp.y / 100) * this.imageHeight;
+                    wpGroup.appendChild(this.svgEl('circle', { cx: x, cy: y, r, fill: 'black' }));
+                }
+            });
+        }
+    },
+
+    /**
+     * Sauron's Eye near Mount Doom — fades in as you approach Mordor and
+     * rotates so its gaze follows the walker.
+     */
+    drawSauronEye() {
+        const mordor = JourneyRoute.waypoints.find(w => w.name === 'Mount Doom');
+        if (!mordor) return;
+        const W = this.imageWidth;
+        const cx = (mordor.x / 100) * this.imageWidth;
+        const cy = (mordor.y / 100) * this.imageHeight;
+        const size = W * 0.05;
+        const defs = this.getDefs();
+
+        const glow = this.svgEl('radialGradient', { id: 'eyeGlow' });
+        glow.appendChild(this.svgEl('stop', { offset: '0%', 'stop-color': '#ff7b00', 'stop-opacity': '0.9' }));
+        glow.appendChild(this.svgEl('stop', { offset: '100%', 'stop-color': '#ff7b00', 'stop-opacity': '0' }));
+        defs.appendChild(glow);
+
+        const iris = this.svgEl('radialGradient', { id: 'eyeIris' });
+        iris.appendChild(this.svgEl('stop', { offset: '0%', 'stop-color': '#fff2b0' }));
+        iris.appendChild(this.svgEl('stop', { offset: '45%', 'stop-color': '#ffae00' }));
+        iris.appendChild(this.svgEl('stop', { offset: '100%', 'stop-color': '#c21a00' }));
+        defs.appendChild(iris);
+
+        const g = this.svgEl('g', { id: 'sauronEye', class: 'sauron-eye' });
+        g.dataset.cx = cx;
+        g.dataset.cy = cy;
+        g.appendChild(this.svgEl('circle', { cx: 0, cy: 0, r: size * 1.5, fill: 'url(#eyeGlow)' }));
+        g.appendChild(this.svgEl('ellipse', { cx: 0, cy: 0, rx: size, ry: size * 0.52, fill: '#1a0a00', stroke: '#ff7b00', 'stroke-width': size * 0.07 }));
+        g.appendChild(this.svgEl('ellipse', { cx: 0, cy: 0, rx: size * 0.82, ry: size * 0.42, fill: 'url(#eyeIris)' }));
+        g.appendChild(this.svgEl('ellipse', { cx: 0, cy: 0, rx: size * 0.12, ry: size * 0.4, fill: '#1a0500' }));
+        g.setAttribute('transform', `translate(${cx},${cy})`);
+        g.style.opacity = '0';
+        this.svg.insertBefore(g, this.landmarksGroup);
+    },
+
+    updateSauronEye(miles) {
+        const g = document.getElementById('sauronEye');
+        if (!g || !this.journeyPath) return;
+        const total = JourneyRoute.totalMiles;
+        const cx = parseFloat(g.dataset.cx), cy = parseFloat(g.dataset.cy);
+
+        // Fade in over the second half of the journey.
+        const t = (miles / total - 0.5) / 0.5;
+        g.style.opacity = Math.max(0, Math.min(0.95, t)).toFixed(2);
+
+        // Rotate to face the walker's current position.
+        const wlen = this.getPathLengthAtMiles(miles);
+        const p = this.journeyPath.getPointAtLength(wlen);
+        const ang = Math.atan2(p.y - cy, p.x - cx) * 180 / Math.PI;
+        g.setAttribute('transform', `translate(${cx},${cy}) rotate(${ang})`);
+    },
+
+    /**
+     * Day/night terminator — a soft warm "sunlight" spot that sweeps across
+     * the map through the day, with the map darkening toward midnight.
+     */
+    drawDayNightTerminator() {
+        const W = this.imageWidth, H = this.imageHeight;
+        const defs = this.getDefs();
+        const grad = this.svgEl('linearGradient', { id: 'dayNightGrad', x1: '0', y1: '0', x2: '1', y2: '0' });
+        this.dnStops = [
+            this.svgEl('stop', { offset: '0%' }),
+            this.svgEl('stop', { offset: '50%' }),
+            this.svgEl('stop', { offset: '100%' })
+        ];
+        this.dnStops.forEach(s => grad.appendChild(s));
+        defs.appendChild(grad);
+
+        this.dayNightRect = this.svgEl('rect', { x: 0, y: 0, width: W, height: H, fill: 'url(#dayNightGrad)', class: 'map-daynight' });
+        this.svg.insertBefore(this.dayNightRect, this.landmarksGroup);
+
+        this.updateDayNightTerminator();
+        // Re-evaluate every minute so the shadow tracks the real clock.
+        this.dayNightInterval = setInterval(() => this.updateDayNightTerminator(), 60 * 1000);
+    },
+
+    updateDayNightTerminator() {
+        if (!this.dnStops) return;
+        const now = new Date();
+        const f = (now.getHours() * 60 + now.getMinutes()) / 1440; // 0..1 through the day
+
+        // Sun elevation proxy: +1 at noon, -1 at midnight.
+        const elev = -Math.cos(2 * Math.PI * f);
+        const brightness = (elev + 1) / 2;           // 0 night .. 1 noon
+        const darkness = (0.62 - 0.55 * brightness).toFixed(3); // flank opacity
+        const lit = (0.62 - 0.55 * brightness) * 0.18;          // sun-spot opacity
+        const sunPct = Math.round(f * 100);
+
+        // Warm at low sun (dawn/dusk), neutral-blue at night.
+        const night = '10, 14, 34';
+        const warm = brightness < 0.6 ? '70, 45, 12' : '40, 40, 40';
+
+        this.dnStops[0].setAttribute('stop-color', `rgb(${night})`);
+        this.dnStops[0].setAttribute('stop-opacity', darkness);
+        this.dnStops[1].setAttribute('offset', `${sunPct}%`);
+        this.dnStops[1].setAttribute('stop-color', `rgb(${warm})`);
+        this.dnStops[1].setAttribute('stop-opacity', lit.toFixed(3));
+        this.dnStops[2].setAttribute('stop-color', `rgb(${night})`);
+        this.dnStops[2].setAttribute('stop-opacity', darkness);
+    },
+
+    /** Empty container for the pace-heatmap sub-segments (hidden until toggled). */
+    drawPaceHeatmapLayer() {
+        this.paceHeatmapGroup = this.svgEl('g', { id: 'paceHeatmap', class: 'pace-heatmap' });
+        this.paceHeatmapGroup.style.display = 'none';
+        // Sits just above the traveled path, below fog.
+        this.svg.insertBefore(this.paceHeatmapGroup, this.fogRect || this.landmarksGroup);
+    },
+
+    /** Map a 0..1 pace value to an ember→gold colour. */
+    paceColor(t) {
+        t = Math.max(0, Math.min(1, t));
+        const stops = [
+            [0.0, [122, 32, 10]],   // ember
+            [0.5, [220, 110, 20]],  // orange
+            [1.0, [255, 215, 0]]    // gold
+        ];
+        let a = stops[0], b = stops[stops.length - 1];
+        for (let i = 0; i < stops.length - 1; i++) {
+            if (t >= stops[i][0] && t <= stops[i + 1][0]) { a = stops[i]; b = stops[i + 1]; break; }
+        }
+        const span = (b[0] - a[0]) || 1;
+        const k = (t - a[0]) / span;
+        const c = a[1].map((v, i) => Math.round(v + (b[1][i] - v) * k));
+        return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+    },
+
+    /** Colour the traveled corridor by each day's mileage. */
+    updatePaceHeatmap(walker) {
+        if (!this.paceHeatmapGroup || !this.journeyPath || !this.pathData) return;
+        this.paceHeatmapGroup.innerHTML = '';
+
+        const series = (typeof JourneyStats !== 'undefined' && walker)
+            ? JourneyStats.dailySeries(walker.history) : [];
+        this.hasPaceData = series.length > 0;
+        if (!this.hasPaceData) return;
+
+        const maxPace = Math.max(...series.map(s => s.miles), 1);
+        series.forEach(day => {
+            // Each day covers the mile range it added to the running total.
+            const startMile = Math.max(0, day.total - day.miles);
+            const startLen = this.getPathLengthAtMiles(startMile);
+            const endLen = this.getPathLengthAtMiles(day.total);
+            const segLen = endLen - startLen;
+            if (segLen <= 0) return;
+
+            const seg = this.svgEl('path', {
+                d: this.pathData, fill: 'none', stroke: this.paceColor(day.miles / (maxPace * 0.85)),
+                'stroke-width': 11, 'stroke-linecap': 'butt'
+            });
+            seg.style.strokeDasharray = `${segLen} ${this.pathLength}`;
+            seg.style.strokeDashoffset = `${-startLen}`;
+            this.paceHeatmapGroup.appendChild(seg);
+        });
+    },
+
+    setFogVisible(visible) {
+        if (this.fogRect) this.fogRect.style.display = visible ? '' : 'none';
+    },
+
+    setHeatmapVisible(visible) {
+        if (this.paceHeatmapGroup) this.paceHeatmapGroup.style.display = visible ? '' : 'none';
     }
 };

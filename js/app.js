@@ -74,11 +74,13 @@ const App = {
         // Set up toggle buttons
         this.setupToggle();
         this.setup3DToggle();
+        this.setupMapLayers();
         this.setupPoiInfoPanel();
         this.setupBottomSheet();
         this.setupDayNightTheme();
         this.setupElevationToggle();
         this.setupTrophyCaseToggle();
+        this.setupStatsPanels();
         this.setupGoalCalculator();
         this.setupShareCardModal();
 
@@ -409,6 +411,10 @@ const App = {
                     JourneyReplay.setVisible(false);
                 }
 
+                // Map-layer toggles are 2D overlays.
+                const layers = document.getElementById('mapLayers');
+                if (layers) layers.style.display = 'none';
+
                 // Show 3D navigation controls and hint
                 if (navControls) navControls.style.display = 'flex';
                 if (hint2D) hint2D.style.display = 'none';
@@ -445,12 +451,53 @@ const App = {
                 // Restore the 2D replay bar.
                 if (typeof JourneyReplay !== 'undefined') JourneyReplay.setVisible(true);
 
+                // Restore the 2D map-layer toggles.
+                const layers = document.getElementById('mapLayers');
+                if (layers) layers.style.display = 'flex';
+
                 // Hide 3D navigation controls and show 2D hint
                 if (navControls) navControls.style.display = 'none';
                 if (hint2D) hint2D.style.display = 'block';
                 if (hint3D) hint3D.style.display = 'none';
             }
         });
+    },
+
+    /**
+     * Wire the map-layer toggle buttons (fog of war, pace heatmap, ambient music).
+     */
+    setupMapLayers() {
+        const fogBtn = document.getElementById('toggleFog');
+        const heatBtn = document.getElementById('toggleHeatmap');
+        const musicBtn = document.getElementById('toggleMusic');
+
+        if (fogBtn) {
+            fogBtn.addEventListener('click', () => {
+                const on = fogBtn.classList.toggle('active');
+                fogBtn.setAttribute('aria-pressed', String(on));
+                MapRenderer.setFogVisible(on);
+            });
+        }
+
+        if (heatBtn) {
+            heatBtn.addEventListener('click', () => {
+                const on = heatBtn.classList.toggle('active');
+                heatBtn.setAttribute('aria-pressed', String(on));
+                MapRenderer.setHeatmapVisible(on);
+                if (on && !MapRenderer.hasPaceData) {
+                    this.showToast('No daily history yet — the pace heatmap needs dated rows.');
+                }
+            });
+        }
+
+        if (musicBtn) {
+            musicBtn.addEventListener('click', () => {
+                if (typeof AmbientAudio === 'undefined') return;
+                const on = AmbientAudio.toggle();
+                musicBtn.classList.toggle('active', on);
+                musicBtn.setAttribute('aria-pressed', String(on));
+            });
+        }
     },
 
     /**
@@ -551,7 +598,158 @@ const App = {
         this.renderTimeline();
         this.renderElevationProfile();
         this.renderTrophyCase();
+        this.renderWeeklyChallenge();
+        this.renderPersonalRecords();
+        this.renderActivityCalendar();
         this.updateGoalResult();
+    },
+
+    /** The walker currently selected in the toggle (with their history). */
+    getSelectedWalker() {
+        if (!this.allWalkers || !this.allWalkers.length) return null;
+        return this.allWalkers.find(w => w.name.toLowerCase() === SheetsAPI.selectedWalker)
+            || this.allWalkers[0];
+    },
+
+    /** Collapsible toggles for the weekly / records / calendar sections. */
+    setupStatsPanels() {
+        ['weekly', 'records', 'calendar'].forEach(id => {
+            const toggle = document.getElementById(id + 'Toggle');
+            const section = document.getElementById(id + 'Section');
+            if (toggle && section) {
+                toggle.addEventListener('click', () => section.classList.toggle('collapsed'));
+            }
+        });
+    },
+
+    /**
+     * Weekly Challenge — miles over the last 7 logged days vs the distance
+     * still needed to reach the next waypoint.
+     */
+    renderWeeklyChallenge() {
+        const el = document.getElementById('weeklyContent');
+        if (!el) return;
+        const walker = this.getSelectedWalker();
+        if (!walker) { el.innerHTML = '<p class="panel-empty">No walker data yet.</p>'; return; }
+
+        const series = (typeof JourneyStats !== 'undefined') ? JourneyStats.dailySeries(walker.history) : [];
+        const currentMiles = walker.miles || JourneyRoute.stepsToMiles(walker.steps);
+        const nextWp = JourneyRoute.getNextWaypoint(currentMiles);
+        if (!nextWp) {
+            el.innerHTML = '<p class="panel-empty">The journey is complete — rest, Ring-bearer.</p>';
+            return;
+        }
+
+        const goal = Math.max(1, nextWp.miles - currentMiles);
+        const recent = series.length ? JourneyStats.recentMiles(series, 7) : 0;
+        const pct = Math.min(100, (recent / goal) * 100);
+
+        let status;
+        if (!series.length) {
+            status = `Walk ${goal.toFixed(0)} miles to get there.`;
+        } else if (recent >= goal) {
+            status = `At this pace you'll reach ${this.escapeHtml(nextWp.name)} within a week! 🎉`;
+        } else {
+            const weeksOut = Math.ceil(goal / Math.max(recent, 0.1));
+            status = `${(goal - recent).toFixed(1)} mi to go · ~${weeksOut} week${weeksOut === 1 ? '' : 's'} at your recent pace`;
+        }
+
+        el.innerHTML = `
+            <div class="weekly-target">
+                <strong>${goal.toFixed(1)} mi</strong> to ${this.escapeHtml(nextWp.name)}
+                &middot; ${recent.toFixed(1)} mi in the last 7 days
+            </div>
+            <div class="weekly-bar"><div class="weekly-bar-fill" style="width:${pct}%"></div></div>
+            <div class="weekly-status">${status}</div>
+        `;
+    },
+
+    /** Personal records — best day, best 7-day window, longest & current streak. */
+    renderPersonalRecords() {
+        const el = document.getElementById('recordsContent');
+        if (!el) return;
+        const walker = this.getSelectedWalker();
+        const series = (walker && typeof JourneyStats !== 'undefined')
+            ? JourneyStats.dailySeries(walker.history) : [];
+
+        if (!series.length) {
+            el.innerHTML = '<p class="panel-empty">Daily records appear once your sheet logs daily miles.</p>';
+            return;
+        }
+
+        const filled = JourneyStats.filledByDay(series);
+        const best = JourneyStats.bestDay(series);
+        const week = JourneyStats.bestWeek(filled);
+        const longest = JourneyStats.longestStreak(filled);
+        const current = JourneyStats.currentStreak(filled);
+
+        el.innerHTML = `
+            <div class="records-grid">
+                <div class="record-card">
+                    <span class="record-value">${best.miles.toFixed(1)}</span>
+                    <span class="record-label">Best Day</span>
+                    <span class="record-sub">Day ${best.day}</span>
+                </div>
+                <div class="record-card">
+                    <span class="record-value">${week.miles.toFixed(0)}</span>
+                    <span class="record-label">Best Week</span>
+                    <span class="record-sub">7-day high</span>
+                </div>
+                <div class="record-card">
+                    <span class="record-value">${longest}</span>
+                    <span class="record-label">Longest Streak</span>
+                    <span class="record-sub">days</span>
+                </div>
+                <div class="record-card">
+                    <span class="record-value">${current}</span>
+                    <span class="record-label">Current Streak</span>
+                    <span class="record-sub">days</span>
+                </div>
+            </div>
+        `;
+    },
+
+    /** GitHub-style activity grid — one cell per challenge day, 7 per column. */
+    renderActivityCalendar() {
+        const el = document.getElementById('calendarContent');
+        if (!el) return;
+        const walker = this.getSelectedWalker();
+        const series = (walker && typeof JourneyStats !== 'undefined')
+            ? JourneyStats.dailySeries(walker.history) : [];
+
+        if (!series.length) {
+            el.innerHTML = '<p class="panel-empty">The calendar fills in once your sheet logs daily miles.</p>';
+            return;
+        }
+
+        const filled = JourneyStats.filledByDay(series);
+        const maxMiles = Math.max(...series.map(s => s.miles), 1);
+
+        const level = (m) => {
+            if (m <= 0) return 'rgba(44,24,16,0.12)';
+            const t = Math.min(1, m / maxMiles);
+            if (t < 0.25) return 'rgba(201,162,39,0.35)';
+            if (t < 0.5) return 'rgba(201,162,39,0.6)';
+            if (t < 0.75) return '#c9a227';
+            return '#ffd700';
+        };
+
+        const cells = filled.map(d =>
+            `<div class="cal-cell" style="background:${level(d.miles)}" title="Day ${d.day}: ${d.miles.toFixed(1)} mi"></div>`
+        ).join('');
+
+        el.innerHTML = `
+            <div class="calendar-grid">${cells}</div>
+            <div class="calendar-legend">
+                Less
+                <span class="cal-cell" style="background:rgba(44,24,16,0.12)"></span>
+                <span class="cal-cell" style="background:rgba(201,162,39,0.35)"></span>
+                <span class="cal-cell" style="background:rgba(201,162,39,0.6)"></span>
+                <span class="cal-cell" style="background:#c9a227"></span>
+                <span class="cal-cell" style="background:#ffd700"></span>
+                More
+            </div>
+        `;
     },
 
     /**

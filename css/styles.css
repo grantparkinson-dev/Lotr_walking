@@ -303,6 +303,63 @@ body {
     transform: scale(0.95);
 }
 
+/* Map layer toggles (top-right) */
+.map-layers {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    background: rgba(26, 18, 9, 0.7);
+    padding: 0.5rem;
+    border-radius: 10px;
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 215, 0, 0.2);
+}
+
+.layer-btn {
+    font-size: 1.1rem;
+    opacity: 0.55;
+    filter: grayscale(0.4);
+}
+
+.layer-btn.active {
+    opacity: 1;
+    filter: none;
+    border-color: var(--color-gold);
+    box-shadow: 0 0 14px rgba(255, 215, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* Fog of war */
+.map-fog {
+    fill: #0a0c14;
+    fill-opacity: 0.82;
+}
+
+/* Day/night terminator overlay (gradient set inline by JS) */
+.map-daynight {
+    mix-blend-mode: multiply;
+}
+
+/* Sauron's Eye */
+.sauron-eye {
+    transition: opacity 1.2s ease;
+    animation: eyePulse 4s ease-in-out infinite;
+    transform-origin: center;
+}
+
+@keyframes eyePulse {
+    0%, 100% { filter: drop-shadow(0 0 18px rgba(255, 90, 0, 0.6)); }
+    50% { filter: drop-shadow(0 0 36px rgba(255, 140, 0, 0.95)); }
+}
+
+/* Pace heatmap segments */
+.pace-heatmap path {
+    opacity: 0.95;
+}
+
 /* Visible keyboard focus for all interactive controls (accessibility) */
 .map-btn:focus-visible,
 .nav-btn:focus-visible,
@@ -2160,6 +2217,160 @@ body {
     width: 100%;
     height: 120px;
     display: block;
+}
+
+/* ===== Generic collapsible panel sections (weekly / records / calendar) ===== */
+.panel-section {
+    background: linear-gradient(135deg, rgba(44, 24, 16, 0.08) 0%, rgba(44, 24, 16, 0.03) 100%);
+    border-radius: 10px;
+    border: 1px solid rgba(44, 24, 16, 0.2);
+    overflow: hidden;
+}
+
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.panel-header h3 {
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    color: var(--color-ink);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin: 0;
+}
+
+.panel-toggle-icon {
+    font-size: 0.7rem;
+    color: var(--color-ink-light);
+    transition: transform 0.3s ease;
+}
+
+.panel-section.collapsed .panel-toggle-icon {
+    transform: rotate(-90deg);
+}
+
+.panel-body {
+    padding: 0 1rem 0.9rem;
+    max-height: 440px;
+    overflow: hidden;
+    transition: max-height 0.3s ease, padding 0.3s ease;
+}
+
+.panel-section.collapsed .panel-body {
+    max-height: 0;
+    padding: 0 1rem;
+}
+
+/* Personal records */
+.records-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.6rem;
+}
+
+.record-card {
+    text-align: center;
+    padding: 0.6rem 0.4rem;
+    background: rgba(255, 215, 0, 0.06);
+    border: 1px solid rgba(201, 162, 39, 0.3);
+    border-radius: 8px;
+}
+
+.record-value {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    color: var(--color-gold-dark);
+    line-height: 1.1;
+}
+
+.record-label {
+    display: block;
+    font-size: 0.65rem;
+    color: var(--color-ink-light);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-top: 0.25rem;
+}
+
+.record-sub {
+    display: block;
+    font-size: 0.6rem;
+    color: var(--color-ink-light);
+    margin-top: 0.15rem;
+    opacity: 0.8;
+}
+
+/* Weekly challenge */
+.weekly-target {
+    font-size: 0.85rem;
+    color: var(--color-ink);
+    margin-bottom: 0.5rem;
+}
+
+.weekly-target strong { color: var(--color-gold-dark); }
+
+.weekly-bar {
+    height: 14px;
+    border-radius: 7px;
+    background: rgba(44, 24, 16, 0.15);
+    overflow: hidden;
+}
+
+.weekly-bar-fill {
+    height: 100%;
+    border-radius: 7px;
+    background: linear-gradient(90deg, var(--color-gold-dark), var(--color-gold));
+    transition: width 0.6s ease-out;
+}
+
+.weekly-status {
+    font-size: 0.78rem;
+    color: var(--color-ink-light);
+    margin-top: 0.45rem;
+    font-style: italic;
+}
+
+/* Activity calendar (GitHub-style) */
+.calendar-grid {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, 1fr);
+    gap: 3px;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+}
+
+.cal-cell {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background: rgba(44, 24, 16, 0.12);
+}
+
+.calendar-legend {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    justify-content: flex-end;
+    margin-top: 0.5rem;
+    font-size: 0.62rem;
+    color: var(--color-ink-light);
+}
+
+.calendar-legend .cal-cell { width: 10px; height: 10px; }
+
+.panel-empty {
+    font-size: 0.78rem;
+    color: var(--color-ink-light);
+    font-style: italic;
+    padding: 0.25rem 0;
 }
 
 @media (max-width: 600px) {

@@ -17,6 +17,11 @@
     <meta name="twitter:image" content="assets/map.webp">
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
     <link rel="apple-touch-icon" href="assets/favicon.svg">
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Walk to Mordor">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -37,6 +42,11 @@
                     <button class="map-btn" id="zoomFit" title="Fit to View" aria-label="Fit map to view">⊡</button>
                     <button class="map-btn" id="zoomReset" title="Center on Journey" aria-label="Center on journey">◎</button>
                     <button class="map-btn" id="toggle3D" title="Toggle 3D View" aria-label="Toggle 3D view">3D</button>
+                </div>
+                <div class="map-layers" id="mapLayers">
+                    <button class="map-btn layer-btn active" id="toggleFog" title="Fog of War" aria-label="Toggle fog of war" aria-pressed="true">🌫</button>
+                    <button class="map-btn layer-btn" id="toggleHeatmap" title="Pace Heatmap" aria-label="Toggle pace heatmap" aria-pressed="false">🔥</button>
+                    <button class="map-btn layer-btn" id="toggleMusic" title="Ambient Music" aria-label="Toggle ambient music" aria-pressed="false">🎵</button>
                 </div>
                 <div class="map-viewport" id="mapViewport">
                     <div class="map-wrapper" id="mapWrapper">
@@ -184,6 +194,39 @@
                     </div>
                 </div>
 
+                <!-- Weekly Challenge -->
+                <div class="panel-section collapsed" id="weeklySection">
+                    <div class="panel-header" id="weeklyToggle">
+                        <h3>Weekly Challenge</h3>
+                        <span class="panel-toggle-icon">&#9660;</span>
+                    </div>
+                    <div class="panel-body">
+                        <div id="weeklyContent"></div>
+                    </div>
+                </div>
+
+                <!-- Personal Records -->
+                <div class="panel-section collapsed" id="recordsSection">
+                    <div class="panel-header" id="recordsToggle">
+                        <h3>Personal Records</h3>
+                        <span class="panel-toggle-icon">&#9660;</span>
+                    </div>
+                    <div class="panel-body">
+                        <div id="recordsContent"></div>
+                    </div>
+                </div>
+
+                <!-- Activity Calendar -->
+                <div class="panel-section collapsed" id="calendarSection">
+                    <div class="panel-header" id="calendarToggle">
+                        <h3>Activity Calendar</h3>
+                        <span class="panel-toggle-icon">&#9660;</span>
+                    </div>
+                    <div class="panel-body">
+                        <div id="calendarContent"></div>
+                    </div>
+                </div>
+
                 <!-- Step Goal Calculator -->
                 <div class="goal-calc-section" id="goalCalcSection">
                     <div class="goal-calc-header" id="goalCalcToggle">
@@ -260,9 +303,20 @@
     <script src="js/map3d-assets.js"></script>
     <script src="data/map3d-placed-assets.js"></script>
     <script src="js/sheets.js"></script>
+    <script src="js/stats.js"></script>
     <script src="js/map.js"></script>
     <script src="js/map3d.js"></script>
     <script src="js/replay.js"></script>
+    <script src="js/audio.js"></script>
     <script src="js/app.js"></script>
+
+    <!-- PWA: register the service worker for offline support -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch((e) => console.warn('[PWA] SW registration failed:', e));
+            });
+        }
+    </script>
 </body>
 </html>
