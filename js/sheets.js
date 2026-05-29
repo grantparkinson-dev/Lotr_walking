@@ -22,6 +22,34 @@ const SheetsAPI = {
     // Currently selected walker (default to joely)
     selectedWalker: 'joely',
 
+    // Outcome of the most recent fetchAllProgress() call, so the UI can tell
+    // the user when it's showing stale/offline data instead of live data.
+    lastFetchStatus: { live: 0, cached: 0, total: 0, allFresh: true },
+
+    // Network timeout for sheet fetches (ms) before we fall back to cache.
+    fetchTimeoutMs: 10000,
+
+    /**
+     * Safe localStorage access. Private mode / disabled storage / quota errors
+     * must never crash the app, so every access is wrapped.
+     */
+    safeGet(key) {
+        try {
+            return localStorage.getItem(key);
+        } catch (e) {
+            console.warn(`[Storage] Read failed for ${key}:`, e.message);
+            return null;
+        }
+    },
+
+    safeSet(key, value) {
+        try {
+            localStorage.setItem(key, value);
+        } catch (e) {
+            console.warn(`[Storage] Write failed for ${key}:`, e.message);
+        }
+    },
+
     /**
      * Set the selected walker
      * @param {string} walkerId - 'joely' or 'kylie'
@@ -29,7 +57,7 @@ const SheetsAPI = {
     setSelectedWalker(walkerId) {
         if (this.walkerConfigs[walkerId]) {
             this.selectedWalker = walkerId;
-            localStorage.setItem('selectedWalker', walkerId);
+            this.safeSet('selectedWalker', walkerId);
         }
     },
 
@@ -38,7 +66,7 @@ const SheetsAPI = {
      * @returns {string}
      */
     getSavedWalker() {
-        return localStorage.getItem('selectedWalker') || 'joely';
+        return this.safeGet('selectedWalker') || 'joely';
     },
 
     /**
@@ -50,7 +78,7 @@ const SheetsAPI = {
             ...data,
             cachedAt: new Date().toISOString()
         };
-        localStorage.setItem(cacheKey, JSON.stringify(cacheData));
+        this.safeSet(cacheKey, JSON.stringify(cacheData));
         console.log(`[Cache] Saved ${walkerId} data:`, cacheData);
     },
 
@@ -59,11 +87,16 @@ const SheetsAPI = {
      */
     loadFromCache(walkerId) {
         const cacheKey = `walkerData_${walkerId}`;
-        const cached = localStorage.getItem(cacheKey);
+        const cached = this.safeGet(cacheKey);
         if (cached) {
-            const data = JSON.parse(cached);
-            console.log(`[Cache] Loaded ${walkerId} data from cache:`, data);
-            return data;
+            try {
+                const data = JSON.parse(cached);
+                console.log(`[Cache] Loaded ${walkerId} data from cache:`, data);
+                return data;
+            } catch (e) {
+                console.warn(`[Cache] Corrupt cache for ${walkerId}, ignoring:`, e.message);
+                return null;
+            }
         }
         console.log(`[Cache] No cached data for ${walkerId}`);
         return null;
@@ -75,9 +108,11 @@ const SheetsAPI = {
      */
     async fetchAllProgress() {
         const results = [];
+        const status = { live: 0, cached: 0, total: 0, allFresh: true };
 
         for (const walkerId of Object.keys(this.walkerConfigs)) {
             const walker = this.walkerConfigs[walkerId];
+            status.total++;
             console.log(`[Fetch] Fetching ${walkerId}...`);
 
             try {
@@ -90,19 +125,21 @@ const SheetsAPI = {
                     };
                     results.push(walkerData);
                     this.saveToCache(walkerId, walkerData);
+                    status.live++;
                     console.log(`[Fetch] Success! ${walker.name}: ${data.totalMiles} miles`);
                 } else {
                     // Try cache
                     const cached = this.loadFromCache(walkerId);
-                    if (cached) results.push(cached);
+                    if (cached) { results.push(cached); status.cached++; status.allFresh = false; }
                 }
             } catch (error) {
                 console.warn(`[Fetch] Failed for ${walker.name}:`, error.message);
                 const cached = this.loadFromCache(walkerId);
-                if (cached) results.push(cached);
+                if (cached) { results.push(cached); status.cached++; status.allFresh = false; }
             }
         }
 
+        this.lastFetchStatus = status;
         return results;
     },
 
@@ -175,17 +212,24 @@ const SheetsAPI = {
 
         console.log(`[Fetch] Attempting direct fetch: ${fetchUrl}`);
 
+        // Fetch with a timeout so a hung connection can't stall the whole app.
+        const fetchWithTimeout = (u) => {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), this.fetchTimeoutMs);
+            return fetch(u, { signal: controller.signal }).finally(() => clearTimeout(timer));
+        };
+
         // Try direct fetch first
         let response;
         try {
-            response = await fetch(fetchUrl);
+            response = await fetchWithTimeout(fetchUrl);
             console.log(`[Fetch] Direct fetch response status: ${response.status}`);
         } catch (e) {
-            // If CORS error, try with a proxy
+            // If CORS error or timeout, try with a proxy
             console.log(`[Fetch] Direct fetch failed with error:`, e.message);
             console.log(`[Fetch] Trying CORS proxy...`);
             fetchUrl = `https://corsproxy.io/?${encodeURIComponent(url)}`;
-            response = await fetch(fetchUrl);
+            response = await fetchWithTimeout(fetchUrl);
             console.log(`[Fetch] Proxy fetch response status: ${response.status}`);
         }
 

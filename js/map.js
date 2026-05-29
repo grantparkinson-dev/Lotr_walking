@@ -740,6 +740,26 @@ const MapRenderer = {
         this.updateLandmarkStatus(maxMiles);
     },
 
+    /**
+     * Position the primary walker icon and the traveled trail at an arbitrary
+     * mile marker, without logging or re-centering. Used by the journey replay
+     * to animate the walker smoothly along the route each frame.
+     */
+    setReplayPosition(miles) {
+        if (!this.journeyPath || !this.pathLength) return;
+
+        const traveledLength = this.getPathLengthAtMiles(miles);
+
+        const group = this.walkersGroup.querySelector('.walker-1');
+        if (group) {
+            const point = this.journeyPath.getPointAtLength(traveledLength);
+            group.style.transform = `translate(${point.x}px, ${point.y}px)`;
+        }
+
+        this.journeyPath.style.strokeDashoffset = this.pathLength - traveledLength;
+        this.updateLandmarkStatus(miles);
+    },
+
     // Track if this is the first update (for initial centering)
     hasInitialCentered: false,
 

@@ -74,7 +74,6 @@ const App = {
         // Set up toggle buttons
         this.setupToggle();
         this.setup3DToggle();
-        this.setupWeatherControls();
         this.setupPoiInfoPanel();
         this.setupBottomSheet();
         this.setupDayNightTheme();
@@ -87,6 +86,9 @@ const App = {
 
         // Initialize map renderer
         MapRenderer.init();
+
+        // Initialize journey replay controls
+        if (typeof JourneyReplay !== 'undefined') JourneyReplay.init();
 
         this.updateLoadingProgress(60, 'Fetching journey data...');
 
@@ -373,6 +375,14 @@ const App = {
         const toggle3DBtn = document.getElementById('toggle3D');
         if (!toggle3DBtn) return;
 
+        // If the 3D stack can't run (Three.js CDN blocked, WebGL unavailable),
+        // hide the toggle entirely rather than crashing on click.
+        if (!this.is3DAvailable()) {
+            toggle3DBtn.style.display = 'none';
+            console.warn('[App] 3D view unavailable (no Three.js or WebGL) - hiding toggle');
+            return;
+        }
+
         toggle3DBtn.addEventListener('click', async () => {
             this.is3DMode = !this.is3DMode;
 
@@ -393,6 +403,12 @@ const App = {
 
                 toggle3DBtn.classList.add('active');
 
+                // Replay is a 2D feature — snap to live and hide its bar.
+                if (typeof JourneyReplay !== 'undefined') {
+                    JourneyReplay.reset();
+                    JourneyReplay.setVisible(false);
+                }
+
                 // Show 3D navigation controls and hint
                 if (navControls) navControls.style.display = 'flex';
                 if (hint2D) hint2D.style.display = 'none';
@@ -409,6 +425,7 @@ const App = {
                     Map3D.update(this.allWalkers);
                     this.map3dInitialized = true;
                 } else if (typeof Map3D !== 'undefined') {
+                    if (Map3D.resume) Map3D.resume();
                     Map3D.update(this.allWalkers);
                 }
             } else {
@@ -422,6 +439,12 @@ const App = {
 
                 toggle3DBtn.classList.remove('active');
 
+                // Stop the 3D render loop while hidden to save battery/CPU.
+                if (typeof Map3D !== 'undefined' && Map3D.pause) Map3D.pause();
+
+                // Restore the 2D replay bar.
+                if (typeof JourneyReplay !== 'undefined') JourneyReplay.setVisible(true);
+
                 // Hide 3D navigation controls and show 2D hint
                 if (navControls) navControls.style.display = 'none';
                 if (hint2D) hint2D.style.display = 'block';
@@ -431,21 +454,17 @@ const App = {
     },
 
     /**
-     * Set up weather controls
+     * Detect whether the 3D view can actually run: Three.js must have loaded
+     * (CDN not blocked) and the browser must support a WebGL context.
      */
-    setupWeatherControls() {
-        const weatherBtns = document.querySelectorAll('.weather-btn');
-        weatherBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                const weather = btn.dataset.weather;
-
-                // Update active state
-                weatherBtns.forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-
-                // Weather effects removed from 3D map
-            });
-        });
+    is3DAvailable() {
+        if (typeof THREE === 'undefined' || typeof Map3D === 'undefined') return false;
+        try {
+            const canvas = document.createElement('canvas');
+            return !!(canvas.getContext('webgl') || canvas.getContext('experimental-webgl'));
+        } catch (e) {
+            return false;
+        }
     },
 
     /**
@@ -458,6 +477,14 @@ const App = {
             if (SheetsAPI.isConfigured()) {
                 this.allWalkers = await SheetsAPI.fetchAllProgress();
                 console.log('[App] Fetched all walkers:', this.allWalkers);
+
+                // Tell the user once if we're serving stale data because the
+                // live fetch failed (don't nag on every 5-min auto-refresh).
+                const status = SheetsAPI.lastFetchStatus;
+                if (status && !status.allFresh && !this._staleToastShown) {
+                    this.showToast('Couldn\'t reach live data — showing last saved progress.');
+                    this._staleToastShown = true;
+                }
             }
 
             // Fall back to demo data if sheets didn't return anything
@@ -475,6 +502,7 @@ const App = {
             const selectedWalker = this.allWalkers.find(w => w.name.toLowerCase() === SheetsAPI.selectedWalker);
             const walkersFor2D = selectedWalker ? [selectedWalker] : this.allWalkers;
             MapRenderer.update(walkersFor2D);
+            this.syncReplayTarget(walkersFor2D);
 
             // Update 3D map if initialized - show both walkers
             if (this.is3DMode && this.map3dInitialized && typeof Map3D !== 'undefined') {
@@ -494,11 +522,24 @@ const App = {
             const selectedWalker = this.allWalkers.find(w => w.name.toLowerCase() === SheetsAPI.selectedWalker);
             const walkersFor2D = selectedWalker ? [selectedWalker] : this.allWalkers;
             MapRenderer.update(walkersFor2D);
+            this.syncReplayTarget(walkersFor2D);
 
             if (this.is3DMode && this.map3dInitialized && typeof Map3D !== 'undefined') {
                 Map3D.update(this.allWalkers);
             }
         }
+    },
+
+    /**
+     * Keep the journey replay's live target in sync with the walker shown on
+     * the 2D map.
+     */
+    syncReplayTarget(walkersFor2D) {
+        if (typeof JourneyReplay === 'undefined') return;
+        const walker = walkersFor2D && walkersFor2D[0];
+        if (!walker) return;
+        const miles = walker.miles || JourneyRoute.stepsToMiles(walker.steps);
+        JourneyReplay.setTarget(miles);
     },
 
     /**
@@ -930,7 +971,12 @@ const App = {
     checkMilestones() {
         if (!this.allWalkers || this.allWalkers.length === 0) return;
 
-        const stored = JSON.parse(localStorage.getItem('reachedLandmarks') || '{}');
+        let stored;
+        try {
+            stored = JSON.parse(SheetsAPI.safeGet('reachedLandmarks') || '{}');
+        } catch (e) {
+            stored = {};
+        }
 
         this.allWalkers.forEach(walker => {
             const miles = walker.miles || JourneyRoute.stepsToMiles(walker.steps);
@@ -948,7 +994,7 @@ const App = {
             });
         });
 
-        localStorage.setItem('reachedLandmarks', JSON.stringify(stored));
+        SheetsAPI.safeSet('reachedLandmarks', JSON.stringify(stored));
     },
 
     /**
@@ -1005,8 +1051,15 @@ const App = {
      */
     updateLastUpdated() {
         const element = document.getElementById('updateTime');
+        if (!element) return;
+        const status = SheetsAPI.lastFetchStatus;
         const now = new Date();
-        element.textContent = now.toLocaleString();
+        if (status && !status.allFresh && status.live === 0) {
+            // Couldn't reach live data at all — be honest that this is cached.
+            element.textContent = `${now.toLocaleString()} (offline — showing last saved)`;
+        } else {
+            element.textContent = now.toLocaleString();
+        }
     },
 
     /**

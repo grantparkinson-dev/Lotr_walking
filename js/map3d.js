@@ -72,6 +72,7 @@ const Map3D = {
 
     // Animation
     animationId: null,
+    paused: false,
 
     // Tooltip element
     tooltip: null,
@@ -971,7 +972,9 @@ const Map3D = {
             z: this.camera.position.z
         };
         const startTarget = this.controls.target.clone();
-        const endTarget = new THREE.Vector3(x, terrainY, z);
+        // Look at ground level at the target point. (Previously referenced an
+        // undefined `terrainY`, which threw on every POI/nav/tour interaction.)
+        const endTarget = new THREE.Vector3(x, 0, z);
 
         let progress = 0;
         const animate = () => {
@@ -2088,12 +2091,33 @@ const Map3D = {
      * Animation loop
      */
     animate() {
+        if (this.paused) { this.animationId = null; return; }
         this.animationId = requestAnimationFrame(() => this.animate());
 
         this.processKeyboardMovement();
         this.controls.update();
         this.updateAnimations();
         this.renderer.render(this.scene, this.camera);
+    },
+
+    /**
+     * Pause the render loop (e.g. when the 3D view is hidden) to save CPU/battery.
+     */
+    pause() {
+        this.paused = true;
+        if (this.animationId) {
+            cancelAnimationFrame(this.animationId);
+            this.animationId = null;
+        }
+    },
+
+    /**
+     * Resume the render loop after a pause. No-op if already running.
+     */
+    resume() {
+        if (!this.paused && this.animationId) return;
+        this.paused = false;
+        if (!this.animationId) this.animate();
     },
 
     /**

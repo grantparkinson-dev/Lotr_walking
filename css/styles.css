@@ -48,7 +48,9 @@ body {
 .page-container {
     max-width: 1600px;
     margin: 0 auto;
-    padding: 1rem;
+    /* Respect notches / rounded corners / home indicator on modern phones */
+    padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right))
+             calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -301,56 +303,116 @@ body {
     transform: scale(0.95);
 }
 
-/* Weather Controls */
-.weather-controls {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-    z-index: 100;
-    display: flex;
-    gap: 0.5rem;
-    background: rgba(26, 18, 9, 0.7);
-    padding: 0.5rem;
-    border-radius: 10px;
-    backdrop-filter: blur(4px);
-    border: 1px solid rgba(255, 215, 0, 0.2);
+/* Visible keyboard focus for all interactive controls (accessibility) */
+.map-btn:focus-visible,
+.nav-btn:focus-visible,
+.dpad-btn:focus-visible,
+.toggle-btn:focus-visible,
+.replay-play-btn:focus-visible,
+.replay-slider:focus-visible,
+.share-btn:focus-visible,
+.goal-calc-select:focus-visible,
+.goal-calc-date:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
 }
 
-.weather-btn {
-    width: 38px;
-    height: 38px;
+/* Journey Replay control bar (2D) */
+.replay-bar {
+    position: absolute;
+    left: 50%;
+    bottom: 1rem;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: min(420px, calc(100% - 2rem));
+    padding: 0.5rem 0.8rem;
+    background: rgba(26, 18, 9, 0.78);
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 215, 0, 0.25);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.replay-play-btn {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
     border: 2px solid var(--color-gold-dark);
-    border-radius: 8px;
+    border-radius: 50%;
     background: linear-gradient(135deg,
-        rgba(244, 228, 188, 0.95) 0%,
-        rgba(212, 196, 160, 0.95) 100%);
-    font-size: 1.2rem;
+        rgba(255, 215, 0, 0.35) 0%,
+        rgba(255, 196, 0, 0.9) 100%);
+    color: var(--color-ink);
+    font-size: 0.85rem;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow:
-        0 2px 8px rgba(0, 0, 0, 0.4),
-        inset 0 1px 0 rgba(255, 255, 255, 0.5);
-    transition: all 0.2s ease;
+    transition: transform 0.15s ease, box-shadow 0.2s ease;
 }
 
-.weather-btn:hover {
+.replay-play-btn:hover {
     transform: scale(1.08);
-    border-color: var(--color-gold);
-    box-shadow:
-        0 4px 12px rgba(0, 0, 0, 0.5),
-        0 0 15px rgba(255, 215, 0, 0.3);
+    box-shadow: 0 0 14px rgba(255, 215, 0, 0.5);
 }
 
-.weather-btn.active {
-    background: linear-gradient(135deg,
-        rgba(255, 215, 0, 0.4) 0%,
-        rgba(255, 196, 0, 0.9) 100%);
-    border-color: var(--color-gold);
-    box-shadow:
-        0 0 20px rgba(255, 215, 0, 0.5),
-        inset 0 1px 0 rgba(255, 255, 255, 0.5);
+.replay-play-btn:active {
+    transform: scale(0.94);
+}
+
+.replay-slider {
+    flex: 1 1 auto;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 5px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--color-gold) 0%, var(--color-gold-dark) 100%);
+    cursor: pointer;
+}
+
+.replay-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid var(--color-gold-dark);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+}
+
+.replay-slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid var(--color-gold-dark);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+}
+
+.replay-readout {
+    flex: 0 0 auto;
+    min-width: 90px;
+    max-width: 45%;
+    text-align: right;
+    font-family: 'Cinzel', serif;
+    font-size: 0.72rem;
+    color: var(--color-gold);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Lift the replay bar above the collapsed bottom sheet on phones */
+@media (max-width: 600px) {
+    .replay-bar {
+        bottom: calc(92px + env(safe-area-inset-bottom));
+    }
 }
 
 /* 3D Map Container */
@@ -515,7 +577,7 @@ body {
 
 .map-hint {
     position: absolute;
-    bottom: 1rem;
+    bottom: 4.5rem;
     left: 50%;
     transform: translateX(-50%);
     background: rgba(0, 0, 0, 0.7);
@@ -1289,8 +1351,7 @@ body {
     }
 
     /* Touch targets: 44px minimum */
-    .map-btn,
-    .weather-btn {
+    .map-btn {
         width: 44px;
         height: 44px;
         font-size: 1.4rem;
@@ -1302,10 +1363,6 @@ body {
 
     /* Spacing between control groups */
     .map-controls {
-        gap: 0.6rem;
-    }
-
-    .weather-controls {
         gap: 0.6rem;
     }
 }
@@ -1335,7 +1392,8 @@ body {
 
 @media (max-width: 600px) {
     .page-container {
-        padding: 0.25rem;
+        padding: calc(0.25rem + env(safe-area-inset-top)) calc(0.25rem + env(safe-area-inset-right))
+                 calc(0.25rem + env(safe-area-inset-bottom)) calc(0.25rem + env(safe-area-inset-left));
     }
 
     .header {
@@ -1367,8 +1425,7 @@ body {
     }
 
     /* Larger touch targets for mobile */
-    .map-btn,
-    .weather-btn {
+    .map-btn {
         width: 48px;
         height: 48px;
         font-size: 1.5rem;
@@ -1422,10 +1479,13 @@ body {
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
         padding-top: 0;
+        /* Keep content above the home indicator on notched phones */
+        padding-bottom: env(safe-area-inset-bottom);
     }
 
     .stats-panel.bottom-sheet.collapsed {
-        transform: translateY(calc(100% - 80px));
+        /* Peek height + safe-area so the handle stays tappable above the home bar */
+        transform: translateY(calc(100% - 80px - env(safe-area-inset-bottom)));
     }
 
     .stats-panel.bottom-sheet .stats-drag-handle {
