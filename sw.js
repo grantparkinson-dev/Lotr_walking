@@ -33,7 +33,11 @@ const PRECACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION)
-      .then((cache) => cache.addAll(PRECACHE).catch((e) => console.warn('[SW] precache partial:', e)))
+      // Cache entries individually so one missing/404 asset can't fail the
+      // whole precache (cache.addAll is atomic and would reject entirely).
+      .then((cache) => Promise.allSettled(
+        PRECACHE.map((url) => cache.add(url).catch((e) => console.warn('[SW] skip', url, e.message)))
+      ))
       .then(() => self.skipWaiting())
   );
 });

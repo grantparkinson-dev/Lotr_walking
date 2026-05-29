@@ -12,13 +12,14 @@ console.log('[stats.js] Script loaded');
  * return empty/null when there's nothing to work with.
  */
 const JourneyStats = {
-    /** Valid day-rows, sorted ascending by day number. */
+    /** Valid day-rows, de-duplicated by day (last wins), sorted ascending. */
     dailySeries(history) {
         if (!Array.isArray(history)) return [];
-        return history
-            .filter(h => h && typeof h.day === 'number' && !isNaN(h.miles))
-            .slice()
-            .sort((a, b) => a.day - b.day);
+        const byDay = new Map();
+        for (const h of history) {
+            if (h && typeof h.day === 'number' && !isNaN(h.miles)) byDay.set(h.day, h);
+        }
+        return [...byDay.values()].sort((a, b) => a.day - b.day);
     },
 
     /**

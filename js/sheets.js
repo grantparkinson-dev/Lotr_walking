@@ -301,7 +301,7 @@ const SheetsAPI = {
             const c = this.parseCSVLine(lines[i]);
             if (c.length <= totalColumnIndex) continue;
 
-            const total = parseFloat(c[totalColumnIndex]);
+            const total = parseFloat((c[totalColumnIndex] || '').replace(/[, ]/g, ''));
             if (isNaN(total) || total <= 0) continue; // skip blank / non-data rows
             lastTotal = total;
             lastValidRow = i;
@@ -313,7 +313,7 @@ const SheetsAPI = {
                 if (m) day = parseInt(m[1], 10);
             }
 
-            const miles = cols.miles >= 0 ? parseFloat(c[cols.miles]) : NaN;
+            const miles = cols.miles >= 0 ? parseFloat((c[cols.miles] || '').replace(/[, ]/g, '')) : NaN;
             const steps = cols.steps >= 0 ? parseFloat((c[cols.steps] || '').replace(/[, ]/g, '')) : NaN;
             const month = cols.date >= 0 ? (c[cols.date] || '').trim() : null;
 

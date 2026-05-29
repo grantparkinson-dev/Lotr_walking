@@ -26,42 +26,55 @@ const AmbientAudio = {
 
     start() {
         if (this.trackUrl) { this._startFile(); this.playing = true; return; }
-        this._startSynth();
+        const ctx = this._ensureCtx();
+        if (!ctx) { console.warn('[audio] Web Audio API not supported'); return; }
+        // Flush any graph still lingering from a recent stop so rapid toggling
+        // can't stack overlapping oscillators.
+        this._teardown();
+        this._startSynth(ctx);
         this.playing = true;
     },
 
     stop() {
-        if (this.audioEl) {
-            this.audioEl.pause();
-        }
-        if (this.ctx && this.master) {
+        if (this.audioEl) this.audioEl.pause();
+        // Guard against double-stop (no live graph, or already fading out).
+        if (this.ctx && this.master && !this._stopping) {
+            this._stopping = true;
             const now = this.ctx.currentTime;
             this.master.gain.cancelScheduledValues(now);
             this.master.gain.setValueAtTime(this.master.gain.value, now);
             this.master.gain.linearRampToValueAtTime(0.0001, now + 1.2);
-            const voices = this.voices, lfo = this.lfo;
-            setTimeout(() => {
-                voices.forEach(v => { try { v.osc.stop(); } catch (e) {} });
-                try { lfo && lfo.stop(); } catch (e) {}
-            }, 1300);
-            this.voices = [];
-            this.lfo = null;
+            this._stopTimer = setTimeout(() => this._teardown(), 1300);
         }
         this.playing = false;
+    },
+
+    /** Immediately stop & disconnect the current graph; cancels a pending fade. */
+    _teardown() {
+        if (this._stopTimer) { clearTimeout(this._stopTimer); this._stopTimer = null; }
+        this.voices.forEach(v => {
+            try { v.osc.stop(); } catch (e) {}
+            try { v.osc.disconnect(); } catch (e) {}
+        });
+        if (this.lfo) { try { this.lfo.stop(); } catch (e) {} }
+        if (this.master) { try { this.master.disconnect(); } catch (e) {} }
+        this.voices = [];
+        this.lfo = null;
+        this.master = null;
+        this._stopping = false;
     },
 
     _ensureCtx() {
         if (!this.ctx) {
             const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null; // browser without Web Audio support
             this.ctx = new AC();
         }
         if (this.ctx.state === 'suspended') this.ctx.resume();
         return this.ctx;
     },
 
-    _startSynth() {
-        const ctx = this._ensureCtx();
-
+    _startSynth(ctx) {
         const master = ctx.createGain();
         master.gain.value = 0.0001;
         master.connect(ctx.destination);

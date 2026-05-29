@@ -65,6 +65,11 @@ const MapRenderer = {
      * Set up map with placeholder, then load full image
      */
     setupMapWithPlaceholder(fullSrc) {
+        // Guard against a double-invocation (e.g. load + error both firing),
+        // which would append duplicate SVG layers and duplicate element IDs.
+        if (this._mapSetupDone) return;
+        this._mapSetupDone = true;
+
         // Use known dimensions for the full image to set up the map correctly
         // This ensures path/landmarks are positioned correctly even before full image loads
         this.imageWidth = 7680;
@@ -764,8 +769,14 @@ const MapRenderer = {
         this.journeyPath.style.strokeDashoffset = this.pathLength - traveledLength;
         this.updateLandmarkStatus(miles);
 
-        // Let the atmospheric layers follow the replay playhead too.
-        this.updateFogOfWar(miles);
+        // Let the atmospheric layers follow the replay playhead too. The fog
+        // mask is blurred, so throttle its re-render to ~20fps during rapid
+        // replay frames (walker + trail above still update every frame).
+        const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        if (!this._lastReplayFog || now - this._lastReplayFog > 50) {
+            this._lastReplayFog = now;
+            this.updateFogOfWar(miles);
+        }
         this.updateSauronEye(miles);
     },
 
@@ -854,6 +865,12 @@ const MapRenderer = {
         const traveled = this.getPathLengthAtMiles(miles);
         const corridor = document.getElementById('fogCorridor');
         if (corridor) corridor.style.strokeDashoffset = this.pathLength - traveled;
+
+        // Only rebuild the town clearings when the set of reached waypoints
+        // changes — not on every (replay) frame.
+        const reached = JourneyRoute.waypoints.filter(wp => miles >= wp.miles).length;
+        if (reached === this._fogReachedCount) return;
+        this._fogReachedCount = reached;
 
         const wpGroup = document.getElementById('fogWaypoints');
         if (wpGroup) {
@@ -997,9 +1014,25 @@ const MapRenderer = {
         return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
     },
 
-    /** Colour the traveled corridor by each day's mileage. */
+    /**
+     * Remember the latest walker data and rebuild the heatmap only if the layer
+     * is visible. While hidden (the default) we just mark it dirty, so we don't
+     * build 150-260 SVG paths on every data refresh for a layer nobody sees.
+     */
     updatePaceHeatmap(walker) {
+        this._heatmapWalker = walker;
+        if (!this.paceHeatmapGroup) return;
+        if (this.paceHeatmapGroup.style.display === 'none') {
+            this._heatmapDirty = true;
+            return;
+        }
+        this._buildPaceHeatmap(walker);
+    },
+
+    /** Colour the traveled corridor by each day's mileage. */
+    _buildPaceHeatmap(walker) {
         if (!this.paceHeatmapGroup || !this.journeyPath || !this.pathData) return;
+        this._heatmapDirty = false;
         this.paceHeatmapGroup.innerHTML = '';
 
         const series = (typeof JourneyStats !== 'undefined' && walker)
@@ -1031,6 +1064,9 @@ const MapRenderer = {
     },
 
     setHeatmapVisible(visible) {
-        if (this.paceHeatmapGroup) this.paceHeatmapGroup.style.display = visible ? '' : 'none';
+        if (!this.paceHeatmapGroup) return;
+        this.paceHeatmapGroup.style.display = visible ? '' : 'none';
+        // Build now if it was changed while hidden.
+        if (visible && this._heatmapDirty) this._buildPaceHeatmap(this._heatmapWalker);
     }
 };
