@@ -2,9 +2,26 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Walk to Mordor - Journey Tracker</title>
+    <meta name="description" content="Track your real walking steps as a journey from the Shire to Mount Doom across an interactive map of Middle-earth, with elevation profiles, badges, and a 3D view.">
+    <meta name="theme-color" content="#1a1209">
+    <!-- Open Graph / social sharing -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Walk to Mordor - Journey Tracker">
+    <meta property="og:description" content="Turn your steps into a journey from the Shire to Mount Doom on an interactive map of Middle-earth.">
+    <meta property="og:image" content="assets/map.webp">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Walk to Mordor - Journey Tracker">
+    <meta name="twitter:description" content="Turn your steps into a journey from the Shire to Mount Doom.">
+    <meta name="twitter:image" content="assets/map.webp">
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+    <link rel="apple-touch-icon" href="assets/favicon.svg">
+    <link rel="manifest" href="manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Walk to Mordor">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -20,17 +37,16 @@
         <main class="main-content">
             <div class="map-container" id="mapContainer">
                 <div class="map-controls">
-                    <button class="map-btn" id="zoomIn" title="Zoom In">+</button>
-                    <button class="map-btn" id="zoomOut" title="Zoom Out">−</button>
-                    <button class="map-btn" id="zoomFit" title="Fit to View">⊡</button>
-                    <button class="map-btn" id="zoomReset" title="Center on Journey">◎</button>
-                    <button class="map-btn" id="toggle3D" title="Toggle 3D View">3D</button>
+                    <button class="map-btn" id="zoomIn" title="Zoom In" aria-label="Zoom in">+</button>
+                    <button class="map-btn" id="zoomOut" title="Zoom Out" aria-label="Zoom out">−</button>
+                    <button class="map-btn" id="zoomFit" title="Fit to View" aria-label="Fit map to view">⊡</button>
+                    <button class="map-btn" id="zoomReset" title="Center on Journey" aria-label="Center on journey">◎</button>
+                    <button class="map-btn" id="toggle3D" title="Toggle 3D View" aria-label="Toggle 3D view">3D</button>
                 </div>
-                <div class="weather-controls">
-                    <button class="weather-btn active" data-weather="clear" title="Clear">☀</button>
-                    <button class="weather-btn" data-weather="rain" title="Rain">🌧</button>
-                    <button class="weather-btn" data-weather="snow" title="Snow">❄</button>
-                    <button class="weather-btn" data-weather="fog" title="Fog">🌫</button>
+                <div class="map-layers" id="mapLayers">
+                    <button class="map-btn layer-btn active" id="toggleFog" title="Fog of War" aria-label="Toggle fog of war" aria-pressed="true">🌫</button>
+                    <button class="map-btn layer-btn" id="toggleHeatmap" title="Pace Heatmap" aria-label="Toggle pace heatmap" aria-pressed="false">🔥</button>
+                    <button class="map-btn layer-btn" id="toggleMusic" title="Ambient Music" aria-label="Toggle ambient music" aria-pressed="false">🎵</button>
                 </div>
                 <div class="map-viewport" id="mapViewport">
                     <div class="map-wrapper" id="mapWrapper">
@@ -97,16 +113,16 @@
                     <div class="nav-section">
                         <span class="nav-label">Move</span>
                         <div class="nav-dpad">
-                            <button class="dpad-btn dpad-up" data-dir="up" title="Move Forward">▲</button>
-                            <button class="dpad-btn dpad-left" data-dir="left" title="Move Left">◀</button>
-                            <button class="dpad-btn dpad-right" data-dir="right" title="Move Right">▶</button>
-                            <button class="dpad-btn dpad-down" data-dir="down" title="Move Back">▼</button>
+                            <button class="dpad-btn dpad-up" data-dir="up" title="Move Forward" aria-label="Move forward">▲</button>
+                            <button class="dpad-btn dpad-left" data-dir="left" title="Move Left" aria-label="Move left">◀</button>
+                            <button class="dpad-btn dpad-right" data-dir="right" title="Move Right" aria-label="Move right">▶</button>
+                            <button class="dpad-btn dpad-down" data-dir="down" title="Move Back" aria-label="Move back">▼</button>
                         </div>
                     </div>
                     <div class="nav-section">
                         <span class="nav-label">Zoom</span>
-                        <button class="nav-btn" data-zoom="in" title="Zoom In">+</button>
-                        <button class="nav-btn" data-zoom="out" title="Zoom Out">−</button>
+                        <button class="nav-btn" data-zoom="in" title="Zoom In" aria-label="Zoom in">+</button>
+                        <button class="nav-btn" data-zoom="out" title="Zoom Out" aria-label="Zoom out">−</button>
                     </div>
                     <div class="nav-section">
                         <button class="nav-btn nav-btn-wide" id="resetView3D" title="Reset View">Reset View</button>
@@ -115,11 +131,18 @@
                 </div>
                 <div class="map-hint" id="mapHint">Scroll to zoom &bull; Drag to pan</div>
                 <div class="map-hint map3d-hint" id="map3dHint" style="display: none;">WASD/Arrows to move &bull; Scroll to zoom &bull; Drag to rotate &bull; Click POI to focus</div>
+
+                <!-- Journey Replay control bar (2D mode) -->
+                <div class="replay-bar" id="replayBar">
+                    <button class="replay-play-btn" id="replayPlayBtn" title="Replay the journey" aria-label="Play journey replay">&#9654;</button>
+                    <input type="range" class="replay-slider" id="replaySlider" min="0" max="1000" value="1000" step="1" aria-label="Scrub journey progress">
+                    <div class="replay-readout" id="replayReadout"></div>
+                </div>
             </div>
 
             <!-- Unified POI Info Panel (works in both 2D and 3D) -->
-            <div class="poi-info-panel" id="poiInfoPanel">
-                <button class="poi-info-close" id="poiInfoClose">&times;</button>
+            <div class="poi-info-panel" id="poiInfoPanel" role="dialog" aria-modal="true" aria-labelledby="poiInfoName">
+                <button class="poi-info-close" id="poiInfoClose" aria-label="Close">&times;</button>
                 <div class="poi-info-image" id="poiInfoImage"></div>
                 <div class="poi-info-content">
                     <h3 class="poi-info-name" id="poiInfoName"></h3>
@@ -168,6 +191,39 @@
                         <div class="badge-grid" id="badgeGrid">
                             <!-- Badges rendered by JS -->
                         </div>
+                    </div>
+                </div>
+
+                <!-- Weekly Challenge -->
+                <div class="panel-section collapsed" id="weeklySection">
+                    <div class="panel-header" id="weeklyToggle">
+                        <h3>Weekly Challenge</h3>
+                        <span class="panel-toggle-icon">&#9660;</span>
+                    </div>
+                    <div class="panel-body">
+                        <div id="weeklyContent"></div>
+                    </div>
+                </div>
+
+                <!-- Personal Records -->
+                <div class="panel-section collapsed" id="recordsSection">
+                    <div class="panel-header" id="recordsToggle">
+                        <h3>Personal Records</h3>
+                        <span class="panel-toggle-icon">&#9660;</span>
+                    </div>
+                    <div class="panel-body">
+                        <div id="recordsContent"></div>
+                    </div>
+                </div>
+
+                <!-- Activity Calendar -->
+                <div class="panel-section collapsed" id="calendarSection">
+                    <div class="panel-header" id="calendarToggle">
+                        <h3>Activity Calendar</h3>
+                        <span class="panel-toggle-icon">&#9660;</span>
+                    </div>
+                    <div class="panel-body">
+                        <div id="calendarContent"></div>
                     </div>
                 </div>
 
@@ -223,7 +279,7 @@
     <!-- Share Card Modal -->
     <div class="share-card-modal" id="shareCardModal">
         <div class="share-card-content">
-            <button class="share-card-close" id="shareCardClose">&times;</button>
+            <button class="share-card-close" id="shareCardClose" aria-label="Close">&times;</button>
             <canvas id="shareCardCanvas" width="600" height="400"></canvas>
             <div class="share-card-actions">
                 <button class="share-card-btn" id="shareCardDownload">Download Image</button>
@@ -247,8 +303,20 @@
     <script src="js/map3d-assets.js"></script>
     <script src="data/map3d-placed-assets.js"></script>
     <script src="js/sheets.js"></script>
+    <script src="js/stats.js"></script>
     <script src="js/map.js"></script>
     <script src="js/map3d.js"></script>
+    <script src="js/replay.js"></script>
+    <script src="js/audio.js"></script>
     <script src="js/app.js"></script>
+
+    <!-- PWA: register the service worker for offline support -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch((e) => console.warn('[PWA] SW registration failed:', e));
+            });
+        }
+    </script>
 </body>
 </html>

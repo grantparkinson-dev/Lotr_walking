@@ -1,0 +1,19 @@
+{
+  "name": "Walk to Mordor — Journey Tracker",
+  "short_name": "Walk to Mordor",
+  "description": "Turn your steps into a journey from the Shire to Mount Doom across an interactive map of Middle-earth.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1a1209",
+  "theme_color": "#1a1209",
+  "icons": [
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
